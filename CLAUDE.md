@@ -14,7 +14,7 @@ framework documented at https://github.com/gabrieletassoni/thecore/tree/release/
 | `lib/thecore_background_jobs.rb` | Requires Sidekiq and friends; `email_setup` (SMTP options from `ThecoreSettings ns: :smtp`), `update_cron_schedules` |
 | `config/routes.rb` | Mounts `Sidekiq::Web` at `<RAILS_RELATIVE_URL_ROOT>/sidekiq`, admins only (`authenticate :user, ->(u) { u.admin? }`) |
 | `config/initializers/after_initialize.rb` | Loads cron schedules at boot; adds `ThecoreBackgroundSettingsConcern` to `ThecoreSettings::Setting` |
-| `config/initializers/concern_thecore_settings.rb` | Saving a Setting in `ns: "schedules"` reloads the Sidekiq cron schedules, no restart needed |
+| `config/initializers/concern_thecore_settings.rb` | Saving a Setting in `ns: "schedules"` reloads the Sidekiq cron schedules, no restart needed (the callback `reload_schedules` is private: never API, host Odoo #6314) |
 | `config/initializers/queues_config.rb` | ActiveStorage, ActionMailbox and mailer queues named `<COMPOSE_PROJECT_NAME>_<purpose>` (`notset_` when unset) |
 | `app/workers/demo_worker.rb` | Example worker on queue `<COMPOSE_PROJECT_NAME>_default`, `retry: false` |
 
@@ -30,7 +30,10 @@ framework documented at https://github.com/gabrieletassoni/thecore/tree/release/
 
 The suite is the generated engine skeleton: `test/thecore_background_jobs_test.rb` plus a dummy
 app under `test/dummy`, run with `bin/test`. Tests run on **PostgreSQL only**, never SQLite, like
-every Thecore gem. There is no real behaviour coverage yet: add a test with any change.
+every Thecore gem. Add a test with any change. The skeleton needs `sqlite3`, which the devcontainer doesn't
+install, so behaviour tests are self-contained Minitest files needing no dummy app or database:
+`test/concern_thecore_settings_test.rb` (run with `ruby -Itest <file>` inside any bundle that has
+`activesupport`, e.g. the host's).
 
 ## Release
 
