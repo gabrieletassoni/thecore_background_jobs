@@ -5,6 +5,7 @@ require "minitest/autorun"
 require "active_support"
 require "active_support/concern"
 require "active_support/core_ext/object/blank"
+require "stringio"
 
 module ThecoreBackgroundJobs
   class << self
