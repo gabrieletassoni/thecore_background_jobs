@@ -165,12 +165,15 @@ module ThecoreBackgroundJobs
       end
     end
 
-    # A job runs on its cron unless switched off (its "enabled", overridden by its state's).
+    # A job runs on its cron unless switched off (its "enabled", overridden by its state's, which
+    # sidekiq-scheduler keys by the schedule's name). A native worker's schedule goes to the
+    # ActiveJob job that replaced it (NATIVE_WORKERS), so its cron_for_* Setting names the new job.
     def crons(configs, states)
       configs.each_with_object({}) do |(name, config), crons|
         enabled = states.fetch(name, {}).fetch("enabled", config.fetch("enabled", true))
         cron = config["cron"].to_s.squish
-        crons[config["class"].presence || name] = enabled && enabled.to_s != "false" ? cron : ""
+        job = config["class"].presence || name
+        crons[NATIVE_WORKERS.fetch(job, job)] = enabled && enabled.to_s != "false" ? cron : ""
       end
     end
 
