@@ -10,7 +10,8 @@ on:
       - release/3
 
 jobs:
-  # The suite runs on PostgreSQL 15 (never SQLite), with real Solid Queue workers (bin/jobs).
+  # The suite runs on PostgreSQL 15 (never SQLite), with real Solid Queue workers (bin/jobs), and a
+  # real Redis for the first-boot Redis import's tests.
   test:
     name: Test suite
     runs-on: ubuntu-latest
@@ -26,6 +27,15 @@ jobs:
           --health-interval 5s
           --health-timeout 5s
           --health-retries 10
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
     env:
       PGHOST: localhost
       PGPORT: 5432
@@ -33,6 +43,7 @@ jobs:
       PGPASSWORD: postgres
       RAILS_ENV: test
       COMPOSE_PROJECT_NAME: ci
+      THECORE_BG_JOBS_TEST_REDIS_URL: redis://localhost:6379/13
     steps:
     - uses: actions/checkout@v4
     - uses: ruby/setup-ruby@v1

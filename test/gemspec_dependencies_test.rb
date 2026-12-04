@@ -24,15 +24,30 @@ class GemspecDependenciesTest < Minitest::Test
     assert_includes dependency_names, "thecore_settings"
   end
 
-  # The one exception: config/routes.rb redirects the previous monitor's path to the jobs monitor.
-  LEGACY_MONITOR_ROUTE = "/sidekiq(/*path)".freeze
+  # The exceptions, each named: config/routes.rb redirects the previous monitor's path to the jobs
+  # monitor, and the first-boot Redis import reads what Sidekiq left in Redis (its key layout, its
+  # ActiveJob wrapper's class names, the host's sidekiq.yml), with redis-client, never the gem.
+  ALLOWED_MENTIONS = {
+    "config/routes.rb" => "/sidekiq(/*path)",
+    "lib/thecore_background_jobs/redis_import.rb" => :whole_file
+  }.freeze
 
   def test_no_shipped_file_mentions_sidekiq
     offenders = SPEC.files.select do |f|
       path = File.join(ROOT, f)
-      File.file?(path) && File.read(path).sub(f == "config/routes.rb" ? LEGACY_MONITOR_ROUTE : "", "").match?(/sidekiq/i)
+      next false unless File.file?(path)
+      next false if ALLOWED_MENTIONS[f] == :whole_file
+
+      File.read(path).sub(ALLOWED_MENTIONS.fetch(f, ""), "").match?(/sidekiq/i)
     end
     assert_empty offenders
+  end
+
+  def test_the_redis_import_reads_redis_with_redis_client_only
+    assert_includes dependency_names, "redis-client"
+    import = File.read(File.join(ROOT, "lib/thecore_background_jobs/redis_import.rb"))
+    assert_empty import.scan(/^\s*require\s+["']([^"']+)["']/).flatten - %w[erb json yaml redis-client]
+    refute_match(/\bSidekiq(::|\.)\w/, import.gsub(/"[^"]*"|#.*$/, ""), "no Sidekiq constant in code, only in strings and comments")
   end
 
   def test_the_solid_queue_migration_and_worker_configuration_ship_with_the_gem

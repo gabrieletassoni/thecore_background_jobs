@@ -27,6 +27,7 @@ https://github.com/gabrieletassoni/thecore/tree/release/3.
 | `config/solid_queue/queue.yml`, `recurring.yml` | Worker configuration: one dispatcher, one worker on the installation's queues (polling 1 s), one scheduler (dynamic tasks) |
 | `db/migrate/20261204000001_create_solid_queue_tables.rb` | Solid Queue 1.7.2's schema as a migration (added to the app's migration paths by `config/initializers/add_to_db_migrations.rb`) |
 | `lib/thecore_background_jobs/schedules.rb` | `Schedules`: the `cron_for_*` Settings become Solid Queue dynamic recurring tasks (`sync!`, at boot and after each committed change; `write(job_class_name, cron)` for code that sets one; blank = off) |
+| `lib/thecore_background_jobs/redis_import.rb` | `RedisImport.run!` (at boot, after `Schedules.sync!`): the first boot with `REDIS_URL` set moves the installation's pending (`queue:<its queue_names>`) and scheduled (`schedule`) Sidekiq jobs to Solid Queue keeping their time (native `PrintWorker`/`ImportItemCodesFromXlsWorker` become `PrintJob`/`ImportItemCodesFromXlsJob` when defined), deletes each from Redis after its commit, skips `retry`/`dead`/`failed`, writes the effective schedules (sidekiq-scheduler's `schedules` hash, else the host's `config/sidekiq.yml`; other `cron_for_*` blanked) and logs a summary (Rails log, plus an `info` `IntegrationLog` when the host has that model). Once per installation: marker Setting `thecore_background_jobs.redis_import_done_at`; `rails thecore_background_jobs:redis_import` forces a rerun. The only shipped file allowed to know Sidekiq's Redis layout; removed once every installation has run it |
 | `config/initializers/concern_thecore_settings.rb` | `after_commit` on a `cron_for_*` Setting (or one renamed away from it) runs `Schedules.sync!` (the callback `reload_schedules` is private: never API, host Odoo #6314) |
 | `config/initializers/after_initialize.rb` | Includes the concern into `ThecoreSettings::Setting`, then `Schedules.sync!` at boot (skipped while the tables don't exist) |
 | `config/routes.rb` | Mounts Mission Control – Jobs at `monitor_path` behind `AdminConstraint`; `/sidekiq(/*path)` → 301 to it (the only mention of Sidekiq allowed in shipped files) |
@@ -44,6 +45,9 @@ https://github.com/gabrieletassoni/thecore/tree/release/3.
 - Failure handlers receive a `JobFailure`, never the job's arguments. Hosts register theirs with
   `ThecoreBackgroundJobs.on_job_failure(handler)` from an initializer; they never write `retry_on`.
 - Never reference Sidekiq here: `test/gemspec_dependencies_test.rb` fails if a shipped file mentions it.
+  The two named exceptions (`ALLOWED_MENTIONS`): the `/sidekiq` redirect in `config/routes.rb` and
+  `lib/thecore_background_jobs/redis_import.rb`, which reads Sidekiq's Redis with `redis-client`
+  only (no `Sidekiq` constant, no Sidekiq gem).
 - The jobs monitor's path comes from `ThecoreBackgroundJobs.monitor_path`, never a literal `/jobs`.
   Mission Control needs the host's asset pipeline (Sprockets) and importmap; the dummy app has both
   (`sprockets-rails` in the Gemfile, `app/assets/config/manifest.js`) and runs `Warden::Manager`,
@@ -83,9 +87,15 @@ THECORE_BG_JOBS_TEST_DB=thecore_background_jobs_test_<branch> bin/test test/work
   `application_probe_job.rb`, `app/mailers/probe_mailer.rb` and `ProbeRecord` are the jobs the tests
   run; `config/initializers/failure_probe.rb` writes every failure as a JSON line to
   `THECORE_BG_JOBS_FAILURE_LOG` in a worker the tests start.
+- `test/redis_import_test.rb` needs a real Redis: `THECORE_BG_JOBS_TEST_REDIS_URL` (default: the
+  devcontainer's `REDIS_URL` host with database 13, else `redis://localhost:6379/13`), flushed before
+  and after each test (`test/support/redis_test_helper.rb` writes payloads the way Sidekiq 7.3 does).
+  The test helper unsets `REDIS_URL` before booting, so the suite never imports from the development
+  Redis. The dummy app has an `integration_logs` table but no `IntegrationLog` model: the test that
+  needs one defines it.
 - `test/concern_thecore_settings_test.rb` and `test/gemspec_dependencies_test.rb` are
   self-contained (`ruby -Itest <file>`) and also run inside `bin/test`.
-- CI (`.github/workflows/gempush.yml`) runs the suite on PostgreSQL 15 before publishing.
+- CI (`.github/workflows/gempush.yml`) runs the suite on PostgreSQL 15 and Redis 7 before publishing.
 
 ## Release
 

@@ -8,6 +8,7 @@ require "thecore_background_jobs/failure_recording"
 require "thecore_background_jobs/failed_jobs_pruning"
 require "thecore_background_jobs/killed_jobs"
 require "thecore_background_jobs/schedules"
+require "thecore_background_jobs/redis_import"
 require "thecore_background_jobs/admin_constraint"
 require "thecore_background_jobs/engine"
 
