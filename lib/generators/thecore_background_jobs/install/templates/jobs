@@ -1,0 +1,7 @@
+#!/usr/bin/env ruby
+# The worker's command, as in every Thecore host (Solid Queue's standard bin/jobs): the queues and
+# processes come from thecore_background_jobs' config/solid_queue/queue.yml.
+require_relative "../config/environment"
+require "solid_queue/cli"
+
+SolidQueue::Cli.start(ARGV)

@@ -41,8 +41,11 @@ https://github.com/gabrieletassoni/thecore/tree/release/3.
 - Queue names always start with `ENV["COMPOSE_PROJECT_NAME"]`; the worker polls exactly
   `ThecoreBackgroundJobs.queue_names` (exact names are Solid Queue's fastest query). A job on any
   other queue never runs.
-- The worker container runs the host's `bin/jobs`, Solid Queue's standard script (copy of
-  `test/dummy/bin/jobs`): one per installation, so there is one scheduler; no Puma plugin.
+- The worker container runs the host's `bin/jobs`, Solid Queue's standard script, which hosts
+  create with `bin/rails generate thecore_background_jobs:install`
+  (`lib/generators/thecore_background_jobs/install/`, template `templates/jobs`; the dummy app's
+  `test/dummy/bin/jobs` must stay identical, `test/generators/install_generator_test.rb` checks):
+  one per installation, so there is one scheduler; no Puma plugin.
 - Failure handlers receive a `JobFailure`, never the job's arguments. Hosts register theirs with
   `ThecoreBackgroundJobs.on_job_failure(handler)` from an initializer; they never write `retry_on`.
 - Never reference Sidekiq here: `test/gemspec_dependencies_test.rb` fails if a shipped file mentions it.
