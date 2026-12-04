@@ -1,6 +1,8 @@
 Rails.application.configure do
-    config.after_initialize do
-        ThecoreBackgroundJobs.update_cron_schedules
-        ThecoreSettings::Setting.send(:include, ThecoreBackgroundSettingsConcern)
-    end
+  config.after_initialize do
+    ThecoreSettings::Setting.include(ThecoreBackgroundSettingsConcern)
+    # The cron_for_* Settings become Solid Queue's dynamic recurring tasks (skipped, with a log line,
+    # while the database isn't migrated yet).
+    ThecoreBackgroundJobs::Schedules.sync!
+  end
 end
