@@ -24,8 +24,14 @@ class GemspecDependenciesTest < Minitest::Test
     assert_includes dependency_names, "thecore_settings"
   end
 
+  # The one exception: config/routes.rb redirects the previous monitor's path to the jobs monitor.
+  LEGACY_MONITOR_ROUTE = "/sidekiq(/*path)".freeze
+
   def test_no_shipped_file_mentions_sidekiq
-    offenders = SPEC.files.select { |f| File.file?(File.join(ROOT, f)) && File.read(File.join(ROOT, f)).match?(/sidekiq/i) }
+    offenders = SPEC.files.select do |f|
+      path = File.join(ROOT, f)
+      File.file?(path) && File.read(path).sub(f == "config/routes.rb" ? LEGACY_MONITOR_ROUTE : "", "").match?(/sidekiq/i)
+    end
     assert_empty offenders
   end
 
