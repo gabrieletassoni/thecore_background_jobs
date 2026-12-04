@@ -1,6 +1,6 @@
 # Changelog
 
-## [Unreleased]
+## [3.1.0] - 2026-12-04
 
 Solid Queue replaces Sidekiq in one step (thecore ADR 0017, thecore_background_jobs#6). Nothing changes for operators once the host is updated, but **host code has to adapt**: release together with the `thecore_backend_commons` version that stops imposing `:sidekiq` and drops its `JobFailurePolicy`/`DiscardedJobLogger` (thecore_backend_commons#10).
 
