@@ -129,6 +129,48 @@ class RedisImportTest < ActiveSupport::TestCase
     assert_empty task_keys
   end
 
+  test "a native worker's schedule in Redis becomes its ActiveJob job's Setting" do
+    redis_schedule("ImportItemCodesFromXlsWorker", "cron" => IMPORT_CRON, "class" => "ImportItemCodesFromXlsWorker")
+    redis_schedule("Print labels", "cron" => "0 0 7 * * *", "class" => "PrintWorker")
+
+    summary = import!
+
+    assert_equal IMPORT_CRON, ThecoreSettings::Setting.find_by(ns: "schedules", key: "cron_for_import_item_codes_from_xls_job")&.raw
+    assert_equal "0 0 7 * * *", ThecoreSettings::Setting.find_by(ns: "schedules", key: "cron_for_print_job")&.raw
+    assert_nil ThecoreSettings::Setting.find_by(ns: "schedules", key: "cron_for_import_item_codes_from_xls_worker")
+    assert_equal({ "ImportItemCodesFromXlsJob" => IMPORT_CRON, "PrintJob" => "0 0 7 * * *" }, summary[:schedules])
+  end
+
+  test "a native worker switched off in sidekiq-scheduler's states stays off under its ActiveJob job" do
+    redis_schedule("ImportItemCodesFromXlsWorker", "cron" => IMPORT_CRON, "class" => "ImportItemCodesFromXlsWorker")
+    redis.call("HSET", "sidekiq-scheduler:states", "ImportItemCodesFromXlsWorker", JSON.generate("enabled" => false))
+    ThecoreSettings::Setting.create!(ns: "schedules", key: "cron_for_import_item_codes_from_xls_job", raw: "0 3 * * * *")
+
+    summary = import!
+
+    assert_equal "", ThecoreSettings::Setting.find_by(ns: "schedules", key: "cron_for_import_item_codes_from_xls_job")&.raw
+    assert_equal({ "ImportItemCodesFromXlsJob" => "" }, summary[:schedules])
+  end
+
+  test "a native worker's schedule in the host's sidekiq.yml becomes its ActiveJob job's Setting" do
+    yml = tmp_path("sidekiq.yml")
+    File.write(yml, <<~YAML)
+      :scheduler:
+        :schedule:
+          ImportItemCodesFromXlsWorker:
+            cron: "#{IMPORT_CRON}"
+          PrintWorker:
+            cron: "0 0 7 * * *"
+            enabled: false
+    YAML
+
+    summary = RedisImport.run!(redis_url: redis_url, scheduler_config: yml)
+
+    assert_equal IMPORT_CRON, ThecoreSettings::Setting.find_by(ns: "schedules", key: "cron_for_import_item_codes_from_xls_job")&.raw
+    assert_equal "", ThecoreSettings::Setting.find_by(ns: "schedules", key: "cron_for_print_job")&.raw
+    assert_equal "sidekiq.yml", summary[:schedules_source]
+  end
+
   test "no schedules in Redis: the host's sidekiq.yml schedule is the effective one" do
     yml = tmp_path("sidekiq.yml")
     File.write(yml, <<~YAML)
