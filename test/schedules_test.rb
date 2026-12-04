@@ -88,6 +88,18 @@ class SchedulesTest < ActiveSupport::TestCase
     assert_match(/cron_for_no_such_job names NoSuchJob, which doesn't exist/, log)
   end
 
+  test "a Setting naming a constant that isn't an ActiveJob job switches it off with a warning" do
+    log = capture_log do
+      schedule!("cron_for_probe_record", "0 * * * *") # an ActiveRecord model
+      schedule!("cron_for_comparable", "0 * * * *")   # a module
+      schedule!("cron_for_probe_scheduled_job", "0 * * * *")
+    end
+
+    assert_equal ["ProbeScheduledJob"], tasks.map(&:key)
+    assert_match(/cron_for_probe_record names ProbeRecord, which isn't an ActiveJob job: not scheduled/, log)
+    assert_match(/cron_for_comparable names Comparable, which isn't an ActiveJob job: not scheduled/, log)
+  end
+
   test "a cron that doesn't parse switches the job off and logs an error instead of raising" do
     setting = schedule!("cron_for_probe_scheduled_job", IMAS_IMPORT_CRON)
 
@@ -110,6 +122,19 @@ class SchedulesTest < ActiveSupport::TestCase
 
     ThecoreBackgroundJobs::Schedules.write("ProbeScheduledJob", "")
     assert_empty tasks
+  end
+
+  test "setting_job_names lists the jobs with a cron_for_* Setting, blank ones included, and nothing else" do
+    schedule!("cron_for_probe_scheduled_job", IMAS_IMPORT_CRON)
+    schedule!("cron_for_probe_job", "")
+    schedule!("cronXforXlookalike", "0 * * * *") # "_" is literal, not LIKE's any-character
+    schedule!("long_term_stocks_days", "30")
+    ThecoreSettings::Setting.where(ns: "other").delete_all
+    ThecoreSettings::Setting.create!(ns: "other", key: "cron_for_other_job", raw: "0 * * * *")
+
+    assert_equal %w[ProbeJob ProbeScheduledJob], ThecoreBackgroundJobs::Schedules.setting_job_names
+  ensure
+    ThecoreSettings::Setting.where(ns: "other").delete_all
   end
 
   test "sync! drops dynamic tasks no Setting asks for, and recreates missing ones" do

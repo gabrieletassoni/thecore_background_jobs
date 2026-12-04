@@ -26,8 +26,9 @@ https://github.com/gabrieletassoni/thecore/tree/release/3.
 | `config/initializers/queues_config.rb` | ActiveStorage, ActionMailbox and mailer queues named `<COMPOSE_PROJECT_NAME>_<purpose>` (`notset_` when unset) |
 | `config/solid_queue/queue.yml`, `recurring.yml` | Worker configuration: one dispatcher, one worker on the installation's queues (polling 1 s), one scheduler (dynamic tasks) |
 | `db/migrate/20261204000001_create_solid_queue_tables.rb` | Solid Queue 1.7.2's schema as a migration (added to the app's migration paths by `config/initializers/add_to_db_migrations.rb`) |
-| `lib/thecore_background_jobs/schedules.rb` | `Schedules`: the `cron_for_*` Settings become Solid Queue dynamic recurring tasks (`sync!`, at boot and after each committed change; `write(job_class_name, cron)` for code that sets one; blank = off) |
-| `lib/thecore_background_jobs/redis_import.rb` | `RedisImport.run!` (at boot, after `Schedules.sync!`): the first boot with `REDIS_URL` set moves the installation's pending (`queue:<its queue_names>`) and scheduled (`schedule`) Sidekiq jobs to Solid Queue keeping their time (native `PrintWorker`/`ImportItemCodesFromXlsWorker` become `PrintJob`/`ImportItemCodesFromXlsJob` when defined), deletes each from Redis after its commit, skips `retry`/`dead`/`failed`, writes the effective schedules (sidekiq-scheduler's `schedules` hash, else the host's `config/sidekiq.yml`; other `cron_for_*` blanked) and logs a summary (Rails log, plus an `info` `IntegrationLog` when the host has that model). Once per installation: marker Setting `thecore_background_jobs.redis_import_done_at`; `rails thecore_background_jobs:redis_import` forces a rerun. The only shipped file allowed to know Sidekiq's Redis layout; removed once every installation has run it |
+| `lib/thecore_background_jobs/schedules.rb` | `Schedules`: the `cron_for_*` Settings become Solid Queue dynamic recurring tasks (`sync!`, at boot and after each committed change; `write(job_class_name, cron)` for code that sets one; blank = off; `settings` / `setting_job_names` list the `cron_for_*` Settings) |
+| `lib/thecore_background_jobs/boot_safety.rb` | `BootSafety.tables_ready?(*models)` and `BootSafety.log(component, level, message)`, shared by the boot-time steps (`Schedules.sync!`, `RedisImport.run!`) so they never break a boot |
+| `lib/thecore_background_jobs/redis_import.rb` | `RedisImport.run!` (at boot, after `Schedules.sync!`): the first boot with `REDIS_URL` set moves the installation's pending (`queue:<its queue_names>`) and scheduled (`schedule`) Sidekiq jobs to Solid Queue keeping their time (native `PrintWorker`/`ImportItemCodesFromXlsWorker` become `PrintJob`/`ImportItemCodesFromXlsJob` when defined, and their schedules those jobs' `cron_for_*` Settings: `NATIVE_WORKERS`), deletes each from Redis after its commit, skips `retry`/`dead`/`failed`, writes the effective schedules (sidekiq-scheduler's `schedules` hash, else the host's `config/sidekiq.yml`; other `cron_for_*` blanked) and logs a summary (Rails log, plus an `info` `IntegrationLog` when the host has that model). Once per installation: marker Setting `thecore_background_jobs.redis_import_done_at`; `rails thecore_background_jobs:redis_import` forces a rerun. The only shipped file allowed to know Sidekiq's Redis layout; removed once every installation has run it |
 | `config/initializers/concern_thecore_settings.rb` | `after_commit` on a `cron_for_*` Setting (or one renamed away from it) runs `Schedules.sync!` (the callback `reload_schedules` is private: never API, host Odoo #6314) |
 | `config/initializers/after_initialize.rb` | Includes the concern into `ThecoreSettings::Setting`, then `Schedules.sync!` at boot (skipped while the tables don't exist) |
 | `config/routes.rb` | Mounts Mission Control – Jobs at `monitor_path` behind `AdminConstraint`; `/sidekiq(/*path)` → 301 to it (the only mention of Sidekiq allowed in shipped files) |
@@ -56,9 +57,14 @@ https://github.com/gabrieletassoni/thecore/tree/release/3.
 - Cron schedules live only in `ThecoreSettings` (`ns: "schedules"`, key `cron_for_<job_name>`, e.g.
   `cron_for_import_all_job` for `ImportAllJob`); no `recurring.yml` task. Each non-blank one is a
   dynamic recurring task keyed by the class name on the `_default` queue; blank or deleted = job off;
-  a missing class only logs a warning. Every dynamic task belongs to a Setting: `sync!` deletes the
-  others. Defaults come from the host's seeds; code writes a schedule with
-  `ThecoreBackgroundJobs::Schedules.write`, never by creating Solid Queue tasks itself.
+  a missing class, or a constant that isn't an `ActiveJob::Base` subclass, only logs a warning and
+  leaves the job off. Only the Setting's `raw` cron counts: its `enabled` column is ignored, exactly
+  as release/3's `update_cron_schedules` ignored it (switch a job off by blanking the cron). Every
+  dynamic task belongs to a Setting: `sync!` deletes the others. Defaults come from the host's seeds;
+  code writes a schedule with `ThecoreBackgroundJobs::Schedules.write`, never by creating Solid Queue
+  tasks itself, and reads which jobs have one with `Schedules.settings` / `Schedules.setting_job_names`
+  (the first-boot Redis import does). Raw SQL goes through Arel (`arel_table[:key].matches`), never a
+  string `where`.
 
 ## Running tests
 

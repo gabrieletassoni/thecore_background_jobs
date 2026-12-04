@@ -29,6 +29,18 @@ module ThecoreBackgroundJobs
       ns.to_s == NAMESPACE && key.to_s.start_with?(KEY_PREFIX)
     end
 
+    # Every cron_for_* Setting, blank ones included.
+    def settings
+      key = ThecoreSettings::Setting.arel_table[:key]
+      ThecoreSettings::Setting.where(ns: NAMESPACE)
+                              .where(key.matches("#{ActiveRecord::Base.sanitize_sql_like(KEY_PREFIX)}%", nil, true))
+    end
+
+    # The job class names that have a cron_for_* Setting, blank ones included: ["ImportAllJob", ...].
+    def setting_job_names
+      settings.order(:key).pluck(:key).map { |key| job_class_name(key) }
+    end
+
     # Writes the cron_for_* Setting of +job_class_name+ (blank = off); the Setting's callback then
     # schedules or unschedules the task after commit. The API for code that sets a schedule
     # (seeds, the first-boot import of the old schedules). Returns the Setting.
@@ -56,16 +68,22 @@ module ThecoreBackgroundJobs
     end
 
     # { "ImportAllJob" => { class: "ImportAllJob", schedule: "...", queue: "..._default" } } for every
-    # usable cron_for_* Setting; logs and skips blank (off), orphan and invalid ones.
+    # usable cron_for_* Setting; logs and skips blank (off), orphan, non-job and invalid ones. Only
+    # the raw cron counts: the Setting's `enabled` column is ignored, as release/3's
+    # update_cron_schedules ignored it.
     def desired_tasks
-      ThecoreSettings::Setting.where(ns: NAMESPACE).where("key LIKE ?", "#{KEY_PREFIX}%").order(:key)
-        .each_with_object({}) do |setting, tasks|
+      settings.order(:key).each_with_object({}) do |setting, tasks|
         cron = setting.raw.to_s.squish
         next if cron.blank?
 
         class_name = job_class_name(setting.key)
-        unless class_name.safe_constantize.is_a?(Class)
+        constant = class_name.safe_constantize
+        if constant.nil?
           log(:warn, "Setting #{setting.key} names #{class_name}, which doesn't exist: not scheduled")
+          next
+        end
+        unless constant.is_a?(Class) && constant < ActiveJob::Base
+          log(:warn, "Setting #{setting.key} names #{class_name}, which isn't an ActiveJob job: not scheduled")
           next
         end
         unless Fugit::Cron.parse(cron)
@@ -102,11 +120,11 @@ module ThecoreBackgroundJobs
     end
 
     def tables_ready?
-      SolidQueue::RecurringTask.table_exists? && ThecoreSettings::Setting.table_exists?
+      BootSafety.tables_ready?(SolidQueue::RecurringTask, ThecoreSettings::Setting)
     end
 
     def log(level, message)
-      Rails.logger.public_send(level, "ThecoreBackgroundJobs schedules: #{message}")
+      BootSafety.log("schedules", level, message)
     end
   end
 end
