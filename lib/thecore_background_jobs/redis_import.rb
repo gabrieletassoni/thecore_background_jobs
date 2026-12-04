@@ -191,8 +191,7 @@ module ThecoreBackgroundJobs
 
     # Writes each schedule, and blanks every other cron_for_* Setting. Returns what it wrote.
     def write_schedules(crons)
-      others = ThecoreSettings::Setting.where(ns: Schedules::NAMESPACE).where("key LIKE ?", "#{Schedules::KEY_PREFIX}%")
-        .pluck(:key).map { |key| Schedules.job_class_name(key) } - crons.keys
+      others = Schedules.setting_job_names - crons.keys
       crons.merge(others.index_with { "" }).each { |job, cron| Schedules.write(job, cron) }
     end
 
@@ -239,14 +238,11 @@ module ThecoreBackgroundJobs
     end
 
     def tables_ready?
-      SolidQueue::Job.table_exists? && ThecoreSettings::Setting.table_exists?
-    rescue ActiveRecord::ActiveRecordError
-      false
+      BootSafety.tables_ready?(SolidQueue::Job, ThecoreSettings::Setting)
     end
 
     def log(level, message)
-      Rails.logger.public_send(level, "ThecoreBackgroundJobs Redis import: #{message}")
-      nil
+      BootSafety.log("Redis import", level, message)
     end
   end
 end
