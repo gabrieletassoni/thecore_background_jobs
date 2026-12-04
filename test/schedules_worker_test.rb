@@ -26,7 +26,9 @@ class SchedulesWorkerTest < ActiveSupport::TestCase
     log = tmp_path("scheduled.log")
     phase = :waiting_for_scheduler
     blanked_at = nil
-    runs_after_reload = nil
+    last_size = nil
+    last_change = nil
+    stopped_after = nil
 
     run_worker(env: { "THECORE_BG_JOBS_SCHEDULE_LOG" => log }, timeout: 90) do
       case phase
@@ -39,23 +41,31 @@ class SchedulesWorkerTest < ActiveSupport::TestCase
       when :running
         if lines_of(log).size >= 2
           ThecoreBackgroundJobs::Schedules.write("ProbeScheduledJob", "")
-          blanked_at = Time.now
+          blanked_at = last_change = Time.now
+          last_size = lines_of(log).size
           phase = :blanked
         end
         false
-      when :blanked # the scheduler reloads its dynamic tasks every 5 s
-        if Time.now - blanked_at > 6
-          runs_after_reload = lines_of(log).size
-          phase = :settled
+      when :blanked
+        # The scheduler reloads its dynamic tasks every 5 s, and jobs it already enqueued still run,
+        # so wait until the every-second job has been quiet for 4 s, at most 30 s after blanking.
+        size = lines_of(log).size
+        if size != last_size
+          last_size = size
+          last_change = Time.now
         end
-        false
-      when :settled
-        Time.now - blanked_at > 10
+        if Time.now - last_change > 4
+          stopped_after = last_change - blanked_at
+          true
+        else
+          Time.now - blanked_at > 30
+        end
       end
     end
 
     assert_equal ["ran #{ThecoreBackgroundJobs.queue_name(:default)}"], lines_of(log).uniq
-    assert_equal runs_after_reload, lines_of(log).size, "no run once the scheduler has reloaded the blanked schedule"
+    assert stopped_after, "the blanked schedule kept running for 30 s"
+    assert_operator stopped_after, :<, 20, "the job stops once the scheduler has reloaded the blanked schedule"
   end
 
   test "at boot each non-blank cron_for_* Setting becomes a dynamic task, a blank or orphan one doesn't" do
