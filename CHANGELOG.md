@@ -1,5 +1,10 @@
 # Changelog
 
+## [3.0.13] - 2026-12-04
+
+### Changed
+- `sidekiq` is required as `~> 7.3, >= 7.3.10` (was `~> 7.0`), host Odoo #6511: 7.3.10 is the first 7.3 that locks `connection_pool` below 3. With the old range a host's `bundle update --all` could pick `connection_pool` 3 and stay on sidekiq 7.3.9, while other hosts resolved 7.3.10 with `connection_pool` 2.5. Test: `test/gemspec_dependencies_test.rb`.
+
 ## [3.0.12] - 2026-11-26
 
 ### Security

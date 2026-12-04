@@ -24,7 +24,8 @@ Gem::Specification.new do |spec|
   end
 
   spec.add_dependency 'redis-namespace', '~> 1.8'
-  spec.add_dependency 'sidekiq', '~> 7.0'
+  # >= 7.3.10: first 7.3 that locks connection_pool < 3, so every host resolves the same (host Odoo #6511)
+  spec.add_dependency 'sidekiq', '~> 7.3', '>= 7.3.10'
   spec.add_dependency 'sidekiq-scheduler', '~> 5.0'
   spec.add_dependency 'sidekiq-failures', '~> 1.0'
 end

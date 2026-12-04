@@ -32,7 +32,7 @@ The suite is the generated engine skeleton: `test/thecore_background_jobs_test.r
 app under `test/dummy`, run with `bin/test`. Tests run on **PostgreSQL only**, never SQLite, like
 every Thecore gem. Add a test with any change. The skeleton needs `sqlite3`, which the devcontainer doesn't
 install, so behaviour tests are self-contained Minitest files needing no dummy app or database:
-`test/concern_thecore_settings_test.rb` (run with `ruby -Itest <file>` inside any bundle that has
+`test/concern_thecore_settings_test.rb` and `test/gemspec_dependencies_test.rb` (the Sidekiq floor) (run with `ruby -Itest <file>` inside any bundle that has
 `activesupport`, e.g. the host's).
 
 ## Release
