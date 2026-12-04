@@ -29,4 +29,6 @@ Gem::Specification.new do |spec|
   spec.add_dependency "mission_control-jobs", "~> 1.3", ">= 1.3.1"
   # Cron schedules live in ThecoreSettings (ns "schedules"), and the gem adds a concern to its Setting.
   spec.add_dependency "thecore_settings", "~> 3.1"
+  # Read-only access to the old Sidekiq Redis by the first-boot import (RedisImport); MIT licence.
+  spec.add_dependency "redis-client", "~> 0.23"
 end
