@@ -1,0 +1,25 @@
+# Solid Queue worker configuration shipped by thecore_background_jobs (SOLID_QUEUE_CONFIG points here
+# unless the host has its own config/queue.yml). One worker container per installation runs bin/jobs:
+# one dispatcher, one worker polling this installation's queues by exact name, and the one scheduler
+# (dynamic recurring tasks, the cron_for_* Settings). Polling every second: volumes are small, and
+# small on-prem PostgreSQL servers shouldn't be polled ten times a second.
+default: &default
+  dispatchers:
+    - polling_interval: 1
+      batch_size: 500
+  workers:
+    - queues: <%= ThecoreBackgroundJobs.queue_names.to_json %>
+      threads: 3
+      processes: 1
+      polling_interval: 1
+  scheduler:
+    dynamic_tasks_enabled: true
+
+development:
+  <<: *default
+
+test:
+  <<: *default
+
+production:
+  <<: *default

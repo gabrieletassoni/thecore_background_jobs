@@ -1,5 +1,20 @@
 # Changelog
 
+## [Unreleased]
+
+Solid Queue replaces Sidekiq in one step (thecore ADR 0017, thecore_background_jobs#6). Nothing changes for operators once the host is updated, but **host code has to adapt**: release together with the `thecore_backend_commons` version that stops imposing `:sidekiq` and drops its `JobFailurePolicy`/`DiscardedJobLogger` (thecore_backend_commons#10).
+
+### Changed
+- Every job runs on Solid Queue 1.7 in the app's own PostgreSQL database: production `queue_adapter = :solid_queue` is set here (moved from `thecore_backend_commons`); development stays `:async`, test `:test`. The gem's migration creates the `solid_queue_*` tables, so `db:migrate` is enough (no `database.yml` change). Finished jobs are deleted at once (`preserve_finished_jobs: false`).
+- The worker runs `bin/jobs` (Solid Queue's standard script, one worker container per installation, no Puma plugin). Its configuration ships here: `config/solid_queue/queue.yml` (one dispatcher, one worker polling `<COMPOSE_PROJECT_NAME>_default`, `_mailers`, `_storage_analysis`, `_storage_purge`, `_mailbox_incinerate`, `_mailbox_routing` every second, one scheduler for dynamic tasks) and an empty `recurring.yml`, unless the host has its own `config/queue.yml` / `config/recurring.yml` or sets `SOLID_QUEUE_CONFIG` / `SOLID_QUEUE_RECURRING_SCHEDULE`.
+- The failure policy moved here from `thecore_backend_commons` (`docs/adr/0001-failed-jobs-recorded-not-retried.md`): `ThecoreBackgroundJobs::JobFailurePolicy` (same `THECORE_JOB_RETRIES` / `THECORE_FAILED_JOBS_KEPT`, same refusal to boot on invalid values) and `ThecoreBackgroundJobs::DiscardedJobLogger`. Every ActiveJob job (mail jobs and the ATOMs' jobs included) that finally fails is passed to the failure hook, `ThecoreBackgroundJobs.on_job_failure(handler)`, as a `ThecoreBackgroundJobs::JobFailure` (name or `Mailer#action`, queue, job id, GlobalIDs, error; never the arguments), then re-raised. Jobs killed with their worker are reported too. Only the latest `THECORE_FAILED_JOBS_KEPT` failed executions are kept; `THECORE_JOB_RETRIES > 0` adds one global `retry_on`.
+- `thecore_settings` is declared as a dependency (the gem already used it).
+- Cron schedules are not loaded until thecore_background_jobs#7: `update_cron_schedules` only logs.
+
+### Removed (breaking for host code)
+- `sidekiq`, `sidekiq-scheduler`, `sidekiq-failures` and `redis-namespace` are no longer dependencies, and the Sidekiq Web UI at `/sidekiq` is gone (the jobs monitor comes with thecore_background_jobs#9). A host must remove from its code: `sidekiq*` gems in its `Gemfile`, `config/sidekiq.yml`, `config/initializers/sidekiq.rb` (death handlers: register them with `ThecoreBackgroundJobs.on_job_failure`, which passes a `JobFailure`, not a Sidekiq job hash), every `sidekiq_options` in its jobs, native Sidekiq workers (`include Sidekiq::Worker`/`Sidekiq::Job`, to become ActiveJob jobs), and in its compose the worker's `sidekiq` command and `sidekiqmon` healthcheck (to `bin/jobs`).
+- `DemoWorker` is deleted.
+
 ## [3.0.13] - 2026-12-04
 
 ### Changed

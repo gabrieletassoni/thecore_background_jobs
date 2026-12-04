@@ -1,25 +1,24 @@
-# SQLite. Versions 3.8.0 and up are supported.
-#   gem install sqlite3
-#
-#   Ensure the SQLite 3 gem is defined in your Gemfile
-#   gem "sqlite3"
-#
+# PostgreSQL only, never SQLite: Solid Queue's tables live in the app's PostgreSQL database, like on
+# every Thecore host. The test database name comes from THECORE_BG_JOBS_TEST_DB, so parallel runs
+# (one per ticket or branch) use their own databases on the same server; the test helper creates
+# and migrates it. When DATABASE_URL is set, config/boot.rb points it at the same name.
 default: &default
-  adapter: sqlite3
-  pool: <%= ENV.fetch("RAILS_MAX_THREADS") { 5 } %>
-  timeout: 5000
+  adapter: postgresql
+  encoding: unicode
+  pool: 10
+  host: <%= ENV.fetch("PGHOST", "db") %>
+  port: <%= ENV.fetch("PGPORT", 5432) %>
+  username: <%= ENV.fetch("PGUSER", "postgres") %>
+  password: <%= ENV.fetch("PGPASSWORD", "postgres") %>
 
 development:
   <<: *default
-  database: db/development.sqlite3
+  database: thecore_background_jobs_development
 
-# Warning: The database defined as "test" will be erased and
-# re-generated from your development database when you run "rake".
-# Do not set this db to the same as development or production.
 test:
   <<: *default
-  database: db/test.sqlite3
+  database: <%= ENV.fetch("THECORE_BG_JOBS_TEST_DB", "thecore_background_jobs_test") %>
 
 production:
   <<: *default
-  database: db/production.sqlite3
+  database: thecore_background_jobs_production
