@@ -16,3 +16,10 @@ gem "pg"
 
 # config/initializers/abilities.rb needs CanCan, which hosts get from thecore_backend_commons.
 gem "cancancan"
+
+# The jobs monitor's admin constraint reads the signed-in user from Warden, as Devise leaves it in
+# the hosts (thecore_auth_commons); the dummy app runs Warden's middleware the same way.
+gem "warden"
+
+# Mission Control - Jobs needs an asset pipeline; the hosts run Sprockets (RailsAdmin).
+gem "sprockets-rails"

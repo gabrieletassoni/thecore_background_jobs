@@ -11,8 +11,11 @@ Solid Queue replaces Sidekiq in one step (thecore ADR 0017, thecore_background_j
 - `thecore_settings` is declared as a dependency (the gem already used it).
 - Cron schedules are not loaded until thecore_background_jobs#7: `update_cron_schedules` only logs.
 
+### Added
+- The jobs monitor (thecore_background_jobs#9): Mission Control – Jobs 1.3 (MIT) at `ThecoreBackgroundJobs.monitor_path` (`/jobs` under `RAILS_RELATIVE_URL_ROOT`), where admins see queues, workers, recurring tasks and failed jobs, and retry or discard them. Admins only, the rule `/sidekiq` had: `ThecoreBackgroundJobs::AdminConstraint` (a Warden/Devise `:user` with `admin?`) on the route, checked again by its base controller `ThecoreBackgroundJobs::MonitorController` (non-admins: 404 from the router, 403 from the controller); Mission Control's HTTP basic auth is off. It always reads Solid Queue. `/sidekiq` and its sub-paths redirect there (301). The host needs an asset pipeline (Sprockets, as with RailsAdmin) and importmap (a dependency of Mission Control).
+
 ### Removed (breaking for host code)
-- `sidekiq`, `sidekiq-scheduler`, `sidekiq-failures` and `redis-namespace` are no longer dependencies, and the Sidekiq Web UI at `/sidekiq` is gone (the jobs monitor comes with thecore_background_jobs#9). A host must remove from its code: `sidekiq*` gems in its `Gemfile`, `config/sidekiq.yml`, `config/initializers/sidekiq.rb` (death handlers: register them with `ThecoreBackgroundJobs.on_job_failure`, which passes a `JobFailure`, not a Sidekiq job hash), every `sidekiq_options` in its jobs, native Sidekiq workers (`include Sidekiq::Worker`/`Sidekiq::Job`, to become ActiveJob jobs), and in its compose the worker's `sidekiq` command and `sidekiqmon` healthcheck (to `bin/jobs`).
+- `sidekiq`, `sidekiq-scheduler`, `sidekiq-failures` and `redis-namespace` are no longer dependencies, and the Sidekiq Web UI at `/sidekiq` is gone (replaced by the jobs monitor at `/jobs`, see Added). A host must remove from its code: `sidekiq*` gems in its `Gemfile`, `config/sidekiq.yml`, `config/initializers/sidekiq.rb` (death handlers: register them with `ThecoreBackgroundJobs.on_job_failure`, which passes a `JobFailure`, not a Sidekiq job hash), every `sidekiq_options` in its jobs, native Sidekiq workers (`include Sidekiq::Worker`/`Sidekiq::Job`, to become ActiveJob jobs), and in its compose the worker's `sidekiq` command and `sidekiqmon` healthcheck (to `bin/jobs`).
 - `DemoWorker` is deleted.
 
 ## [3.0.13] - 2026-12-04

@@ -25,6 +25,8 @@ Gem::Specification.new do |spec|
 
   # Solid Queue runs every job in the app's own PostgreSQL database (thecore ADR 0017).
   spec.add_dependency "solid_queue", "~> 1.7", ">= 1.7.2"
+  # The jobs monitor at /jobs, admins only (replaces the Sidekiq web UI; MIT licence).
+  spec.add_dependency "mission_control-jobs", "~> 1.3", ">= 1.3.1"
   # Cron schedules live in ThecoreSettings (ns "schedules"), and the gem adds a concern to its Setting.
   spec.add_dependency "thecore_settings", "~> 3.1"
 end
