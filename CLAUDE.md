@@ -5,7 +5,8 @@
 A Rails engine gem (Ruby) of the Thecore framework that runs every Thecore host app's background
 jobs on **Solid Queue** (thecore ADR 0017; Sidekiq left in one step): the production queue adapter,
 Solid Queue's tables (in the app's own PostgreSQL database), the worker configuration, and the
-failure policy (failure hook, capped failed jobs, no retries by default). Host apps get it through
+failure policy (failure hook, capped failed jobs, no retries by default), and the admins-only jobs
+monitor (Mission Control – Jobs at `/jobs`). Host apps get it through
 `thecore_backend_commons`, never declared directly. Part of the framework documented at
 https://github.com/gabrieletassoni/thecore/tree/release/3.
 
@@ -13,7 +14,7 @@ https://github.com/gabrieletassoni/thecore/tree/release/3.
 
 | File | Purpose |
 |---|---|
-| `lib/thecore_background_jobs.rb` | Requires everything below; queue names (`queue_name`, `queue_names`); the failure hook (`on_job_failure`, `remove_job_failure_handler`, `job_failure_handlers`, `record_job_failure`); `email_setup` (SMTP options from `ThecoreSettings ns: :smtp`) |
+| `lib/thecore_background_jobs.rb` | Requires everything below; queue names (`queue_name`, `queue_names`); the failure hook (`on_job_failure`, `remove_job_failure_handler`, `job_failure_handlers`, `record_job_failure`); `monitor_path` (the jobs monitor's path, `/jobs` under `RAILS_RELATIVE_URL_ROOT`: thecore_ui_rails_admin's `active_job_monitor` frames it); `email_setup` (SMTP options from `ThecoreSettings ns: :smtp`) |
 | `lib/thecore_background_jobs/engine.rb` | `preserve_finished_jobs = false`; points `SOLID_QUEUE_CONFIG`/`SOLID_QUEUE_RECURRING_SCHEDULE` at `config/solid_queue/` unless the host has its own; applies `JobFailurePolicy`, registers `DiscardedJobLogger` and `KilledJobs`; includes `FailedJobsPruning` in `SolidQueue::FailedExecution` |
 | `lib/thecore_background_jobs/job_failure_policy.rb` | `THECORE_JOB_RETRIES` / `THECORE_FAILED_JOBS_KEPT`: validated at boot (invalid = refuses to boot); prepends `FailureRecording` and adds the global `retry_on` to `ActiveJob::Base` |
 | `lib/thecore_background_jobs/failure_recording.rb` | Wraps `ActiveJob::Base#perform_now`: a final failure goes to the hook, then is re-raised |
@@ -28,7 +29,9 @@ https://github.com/gabrieletassoni/thecore/tree/release/3.
 | `lib/thecore_background_jobs/schedules.rb` | `Schedules`: the `cron_for_*` Settings become Solid Queue dynamic recurring tasks (`sync!`, at boot and after each committed change; `write(job_class_name, cron)` for code that sets one; blank = off) |
 | `config/initializers/concern_thecore_settings.rb` | `after_commit` on a `cron_for_*` Setting (or one renamed away from it) runs `Schedules.sync!` (the callback `reload_schedules` is private: never API, host Odoo #6314) |
 | `config/initializers/after_initialize.rb` | Includes the concern into `ThecoreSettings::Setting`, then `Schedules.sync!` at boot (skipped while the tables don't exist) |
-| `config/routes.rb` | Empty until the jobs monitor (#9) |
+| `config/routes.rb` | Mounts Mission Control – Jobs at `monitor_path` behind `AdminConstraint`; `/sidekiq(/*path)` → 301 to it (the only mention of Sidekiq allowed in shipped files) |
+| `lib/thecore_background_jobs/admin_constraint.rb` | `AdminConstraint.matches?(request)`: Warden's `:user` (Devise's scope) with `admin?`; otherwise the router answers 404 |
+| `app/controllers/thecore_background_jobs/monitor_controller.rb` | Mission Control's `base_controller_class`: 403 unless `AdminConstraint` matches, which is why its HTTP basic auth is off (set in the engine with `adapters = [:solid_queue]`) |
 | `docs/adr/0001-failed-jobs-recorded-not-retried.md` | Why the failure policy looks like this |
 
 ## Conventions
@@ -41,6 +44,11 @@ https://github.com/gabrieletassoni/thecore/tree/release/3.
 - Failure handlers receive a `JobFailure`, never the job's arguments. Hosts register theirs with
   `ThecoreBackgroundJobs.on_job_failure(handler)` from an initializer; they never write `retry_on`.
 - Never reference Sidekiq here: `test/gemspec_dependencies_test.rb` fails if a shipped file mentions it.
+- The jobs monitor's path comes from `ThecoreBackgroundJobs.monitor_path`, never a literal `/jobs`.
+  Mission Control needs the host's asset pipeline (Sprockets) and importmap; the dummy app has both
+  (`sprockets-rails` in the Gemfile, `app/assets/config/manifest.js`) and runs `Warden::Manager`,
+  so tests sign in with `Warden::Test::Helpers#login_as(user, scope: :user, store: false)`
+  (`test/jobs_monitor_test.rb`).
 - Cron schedules live only in `ThecoreSettings` (`ns: "schedules"`, key `cron_for_<job_name>`, e.g.
   `cron_for_import_all_job` for `ImportAllJob`); no `recurring.yml` task. Each non-blank one is a
   dynamic recurring task keyed by the class name on the `_default` queue; blank or deleted = job off;

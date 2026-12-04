@@ -52,6 +52,7 @@ $RECYCLE.BIN/
 *.lnk
 ### Rails ###
 /test/dummy/log
+/test/dummy/tmp
 *.rbc
 capybara-*.html
 .rspec
