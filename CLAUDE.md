@@ -13,7 +13,7 @@ https://github.com/gabrieletassoni/thecore/tree/release/3.
 
 | File | Purpose |
 |---|---|
-| `lib/thecore_background_jobs.rb` | Requires everything below; queue names (`queue_name`, `queue_names`); the failure hook (`on_job_failure`, `remove_job_failure_handler`, `job_failure_handlers`, `record_job_failure`); `email_setup` (SMTP options from `ThecoreSettings ns: :smtp`); `update_cron_schedules` (a no-op until #7) |
+| `lib/thecore_background_jobs.rb` | Requires everything below; queue names (`queue_name`, `queue_names`); the failure hook (`on_job_failure`, `remove_job_failure_handler`, `job_failure_handlers`, `record_job_failure`); `email_setup` (SMTP options from `ThecoreSettings ns: :smtp`) |
 | `lib/thecore_background_jobs/engine.rb` | `preserve_finished_jobs = false`; points `SOLID_QUEUE_CONFIG`/`SOLID_QUEUE_RECURRING_SCHEDULE` at `config/solid_queue/` unless the host has its own; applies `JobFailurePolicy`, registers `DiscardedJobLogger` and `KilledJobs`; includes `FailedJobsPruning` in `SolidQueue::FailedExecution` |
 | `lib/thecore_background_jobs/job_failure_policy.rb` | `THECORE_JOB_RETRIES` / `THECORE_FAILED_JOBS_KEPT`: validated at boot (invalid = refuses to boot); prepends `FailureRecording` and adds the global `retry_on` to `ActiveJob::Base` |
 | `lib/thecore_background_jobs/failure_recording.rb` | Wraps `ActiveJob::Base#perform_now`: a final failure goes to the hook, then is re-raised |
@@ -25,7 +25,9 @@ https://github.com/gabrieletassoni/thecore/tree/release/3.
 | `config/initializers/queues_config.rb` | ActiveStorage, ActionMailbox and mailer queues named `<COMPOSE_PROJECT_NAME>_<purpose>` (`notset_` when unset) |
 | `config/solid_queue/queue.yml`, `recurring.yml` | Worker configuration: one dispatcher, one worker on the installation's queues (polling 1 s), one scheduler (dynamic tasks) |
 | `db/migrate/20261204000001_create_solid_queue_tables.rb` | Solid Queue 1.7.2's schema as a migration (added to the app's migration paths by `config/initializers/add_to_db_migrations.rb`) |
-| `config/initializers/concern_thecore_settings.rb` | Saving a Setting in `ns: "schedules"` calls `update_cron_schedules` (the callback `reload_schedules` is private: never API, host Odoo #6314) |
+| `lib/thecore_background_jobs/schedules.rb` | `Schedules`: the `cron_for_*` Settings become Solid Queue dynamic recurring tasks (`sync!`, at boot and after each committed change; `write(job_class_name, cron)` for code that sets one; blank = off) |
+| `config/initializers/concern_thecore_settings.rb` | `after_commit` on a `cron_for_*` Setting (or one renamed away from it) runs `Schedules.sync!` (the callback `reload_schedules` is private: never API, host Odoo #6314) |
+| `config/initializers/after_initialize.rb` | Includes the concern into `ThecoreSettings::Setting`, then `Schedules.sync!` at boot (skipped while the tables don't exist) |
 | `config/routes.rb` | Empty until the jobs monitor (#9) |
 | `docs/adr/0001-failed-jobs-recorded-not-retried.md` | Why the failure policy looks like this |
 
@@ -39,8 +41,12 @@ https://github.com/gabrieletassoni/thecore/tree/release/3.
 - Failure handlers receive a `JobFailure`, never the job's arguments. Hosts register theirs with
   `ThecoreBackgroundJobs.on_job_failure(handler)` from an initializer; they never write `retry_on`.
 - Never reference Sidekiq here: `test/gemspec_dependencies_test.rb` fails if a shipped file mentions it.
-- Cron schedules live in `ThecoreSettings` (`ns: "schedules"`, key `cron_for_<job_name>`); loading them
-  into Solid Queue's recurring tasks is thecore_background_jobs#7.
+- Cron schedules live only in `ThecoreSettings` (`ns: "schedules"`, key `cron_for_<job_name>`, e.g.
+  `cron_for_import_all_job` for `ImportAllJob`); no `recurring.yml` task. Each non-blank one is a
+  dynamic recurring task keyed by the class name on the `_default` queue; blank or deleted = job off;
+  a missing class only logs a warning. Every dynamic task belongs to a Setting: `sync!` deletes the
+  others. Defaults come from the host's seeds; code writes a schedule with
+  `ThecoreBackgroundJobs::Schedules.write`, never by creating Solid Queue tasks itself.
 
 ## Running tests
 
@@ -64,6 +70,8 @@ THECORE_BG_JOBS_TEST_DB=thecore_background_jobs_test_<branch> bin/test test/work
   app's `bin/jobs` until the condition holds, `boot_app(script, env)` to boot in a fresh process
   (for the boot-time environment variables).
 - `test/dummy/app/jobs/probe_job.rb` (from `ActiveJob::Base`, like the ATOMs' jobs),
+  `probe_scheduled_job.rb` (scheduled by `cron_for_probe_scheduled_job`, its own adapter is
+  `:solid_queue` so the tests' worker really enqueues it; logs to `THECORE_BG_JOBS_SCHEDULE_LOG`),
   `application_probe_job.rb`, `app/mailers/probe_mailer.rb` and `ProbeRecord` are the jobs the tests
   run; `config/initializers/failure_probe.rb` writes every failure as a JSON line to
   `THECORE_BG_JOBS_FAILURE_LOG` in a worker the tests start.

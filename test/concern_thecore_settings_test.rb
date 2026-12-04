@@ -1,46 +1,45 @@
 # Self-contained: needs neither the dummy app nor a database (ruby -Itest test/concern_thecore_settings_test.rb),
 # and also runs inside bin/test, where the app may boot after this file is loaded: the counting
-# update_cron_schedules is installed in setup, not at load time.
+# Schedules.sync! is installed in setup, not at load time.
 require "minitest/autorun"
 require "active_support"
 require "active_support/concern"
 require "active_support/core_ext/object/blank"
-require "stringio"
+require "active_support/core_ext/string/inflections"
 
-module ThecoreBackgroundJobs
-  class << self
-    attr_accessor :reloads
-  end
-end
-
-$stdout = StringIO.new # the initializer announces itself with puts
+require File.expand_path("../lib/thecore_background_jobs/schedules", __dir__)
 load File.expand_path("../config/initializers/concern_thecore_settings.rb", __dir__)
-$stdout = STDOUT
 
 class ConcernThecoreSettingsTest < Minitest::Test
   # Just enough of an Active Record model to record the callback the concern registers.
   class FakeSetting
     class << self
-      attr_reader :after_save_callbacks
+      attr_reader :after_commit_callbacks
 
-      def after_save(name, **options) = (@after_save_callbacks ||= []) << [name, options]
+      def after_commit(name, **options) = (@after_commit_callbacks ||= []) << [name, options]
     end
 
-    attr_accessor :ns, :raw
+    attr_accessor :ns, :key, :ns_previously_was, :key_previously_was
 
     include ThecoreBackgroundSettingsConcern
 
-    def save = self.class.after_save_callbacks.each { |name, _| send(name) }
+    def initialize(ns, key, was: [ns, key])
+      @ns, @key = ns, key
+      @ns_previously_was, @key_previously_was = was
+    end
+
+    def commit = self.class.after_commit_callbacks.each { |name, _| send(name) }
   end
 
   def setup
-    ThecoreBackgroundJobs.reloads = 0
-    @original = ThecoreBackgroundJobs.method(:update_cron_schedules) if ThecoreBackgroundJobs.respond_to?(:update_cron_schedules)
-    ThecoreBackgroundJobs.define_singleton_method(:update_cron_schedules) { self.reloads += 1 }
+    @syncs = 0
+    counter = self
+    @original = ThecoreBackgroundJobs::Schedules.method(:sync!)
+    ThecoreBackgroundJobs::Schedules.define_singleton_method(:sync!) { counter.instance_variable_set(:@syncs, counter.instance_variable_get(:@syncs) + 1) }
   end
 
   def teardown
-    ThecoreBackgroundJobs.define_singleton_method(:update_cron_schedules, @original) if @original
+    ThecoreBackgroundJobs::Schedules.define_singleton_method(:sync!, @original)
   end
 
   # A callback is lifecycle, not API: model_driven_api's a[methods] must never reach it (host Odoo #6314).
@@ -49,19 +48,23 @@ class ConcernThecoreSettingsTest < Minitest::Test
     refute FakeSetting.public_method_defined?(:reload_schedules)
   end
 
-  def test_it_is_registered_after_save_when_raw_changes
-    assert_equal [[:reload_schedules, {if: :saved_change_to_raw?}]], FakeSetting.after_save_callbacks
+  def test_it_runs_after_every_commit
+    assert_equal [[:reload_schedules, {}]], FakeSetting.after_commit_callbacks
   end
 
-  def test_saving_a_schedule_reloads_the_cron_schedules
-    setting = FakeSetting.new.tap { |s| s.ns = "schedules"; s.raw = "0 * * * *" }
-    setting.save
-    assert_equal 1, ThecoreBackgroundJobs.reloads
+  def test_committing_a_cron_for_setting_syncs_the_schedules
+    FakeSetting.new("schedules", "cron_for_import_all_job").commit
+    assert_equal 1, @syncs
   end
 
-  def test_saving_any_other_setting_or_a_blank_schedule_does_not
-    FakeSetting.new.tap { |s| s.ns = "smtp"; s.raw = "x" }.save
-    FakeSetting.new.tap { |s| s.ns = "schedules"; s.raw = "" }.save
-    assert_equal 0, ThecoreBackgroundJobs.reloads
+  def test_renaming_a_cron_for_setting_away_syncs_too
+    FakeSetting.new("schedules", "import_all", was: %w[schedules cron_for_import_all_job]).commit
+    assert_equal 1, @syncs
+  end
+
+  def test_other_settings_do_not
+    FakeSetting.new("smtp", "cron_for_x").commit
+    FakeSetting.new("schedules", "long_term_stocks_days").commit
+    assert_equal 0, @syncs
   end
 end

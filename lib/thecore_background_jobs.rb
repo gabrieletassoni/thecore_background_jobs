@@ -6,6 +6,7 @@ require "thecore_background_jobs/discarded_job_logger"
 require "thecore_background_jobs/failure_recording"
 require "thecore_background_jobs/failed_jobs_pruning"
 require "thecore_background_jobs/killed_jobs"
+require "thecore_background_jobs/schedules"
 require "thecore_background_jobs/engine"
 
 module ThecoreBackgroundJobs
@@ -77,11 +78,5 @@ module ThecoreBackgroundJobs
     delivery_options.merge!({password: password}) unless password.blank?
     delivery_options.merge!({authentication: authentication}) unless authentication.blank? || authentication == "none"
     delivery_options
-  end
-
-  # Cron schedules move to Solid Queue's recurring tasks in thecore_background_jobs#7 (S1.2); until
-  # then nothing loads them.
-  def self.update_cron_schedules
-    Rails.logger.info "Thecore Background Jobs: cron schedules are not loaded yet (thecore_background_jobs#7)"
   end
 end
