@@ -1,14 +1,7 @@
-# Set the default queue name for the analysis job to the queue adapter default.
-Rails.application.config.active_storage.queues.analysis = "#{ENV['COMPOSE_PROJECT_NAME'].presence || 'notset'}_storage_analysis"
-
-# Set the default queue name for the purge job to the queue adapter default.
-Rails.application.config.active_storage.queues.purge = "#{ENV['COMPOSE_PROJECT_NAME'].presence || 'notset'}_storage_purge"
-
-# Set the default queue name for the incineration job to the queue adapter default.
-Rails.application.config.action_mailbox.queues.incineration = "#{ENV['COMPOSE_PROJECT_NAME'].presence || 'notset'}_mailbox_incinerate"
-
-# Set the default queue name for the routing job to the queue adapter default.
-Rails.application.config.action_mailbox.queues.routing = "#{ENV['COMPOSE_PROJECT_NAME'].presence || 'notset'}_mailbox_routing"
-
-# Set the default queue name for the mail deliver job to the queue adapter default.
-Rails.application.config.action_mailer.deliver_later_queue_name = "#{ENV['COMPOSE_PROJECT_NAME'].presence || 'notset'}_mailers"
+# Queue names of this installation, "<COMPOSE_PROJECT_NAME>_<purpose>": the worker polls exactly
+# these (config/solid_queue/queue.yml, from ThecoreBackgroundJobs.queue_names).
+Rails.application.config.active_storage.queues.analysis = ThecoreBackgroundJobs.queue_name(:storage_analysis)
+Rails.application.config.active_storage.queues.purge = ThecoreBackgroundJobs.queue_name(:storage_purge)
+Rails.application.config.action_mailbox.queues.incineration = ThecoreBackgroundJobs.queue_name(:mailbox_incinerate)
+Rails.application.config.action_mailbox.queues.routing = ThecoreBackgroundJobs.queue_name(:mailbox_routing)
+Rails.application.config.action_mailer.deliver_later_queue_name = ThecoreBackgroundJobs.queue_name(:mailers)

@@ -3,23 +3,35 @@
 require "minitest/autorun"
 require "rubygems"
 
-# Keeps every host app on the same Sidekiq (host Odoo #6511): sidekiq 7.3.10 is the first 7.3 that
-# locks connection_pool below 3, whose 3.0 broke the positional API. With only "~> 7.0", a host's
-# `bundle update --all` picked connection_pool 3 and so stayed on sidekiq 7.3.9, while the others
-# resolved 7.3.10 with connection_pool 2.5.
+# Sidekiq left in one step (thecore ADR 0017): no Sidekiq gem in the dependencies, and nothing the
+# gem ships names it, so no host can still be using it through this gem.
 class GemspecDependenciesTest < Minitest::Test
-  SPEC = Gem::Specification.load(File.expand_path("../thecore_background_jobs.gemspec", __dir__))
+  ROOT = File.expand_path("..", __dir__)
+  SPEC = Dir.chdir(ROOT) { Gem::Specification.load(File.join(ROOT, "thecore_background_jobs.gemspec")) }
 
-  def sidekiq_requirement
-    SPEC.runtime_dependencies.find { |d| d.name == "sidekiq" }.requirement
+  def dependency_names = SPEC.runtime_dependencies.map(&:name)
+
+  def test_no_sidekiq_gem_is_a_dependency
+    %w[sidekiq sidekiq-scheduler sidekiq-failures redis-namespace redis].each do |name|
+      refute_includes dependency_names, name
+    end
   end
 
-  def test_sidekiq_floor_is_7_3_10
-    refute sidekiq_requirement.satisfied_by?(Gem::Version.new("7.3.9"))
-    assert sidekiq_requirement.satisfied_by?(Gem::Version.new("7.3.10"))
+  def test_solid_queue_1_7_and_thecore_settings_are_declared
+    solid_queue = SPEC.runtime_dependencies.find { |d| d.name == "solid_queue" }
+    assert solid_queue.requirement.satisfied_by?(Gem::Version.new("1.7.2"))
+    refute solid_queue.requirement.satisfied_by?(Gem::Version.new("2.0.0"))
+    assert_includes dependency_names, "thecore_settings"
   end
 
-  def test_sidekiq_stays_on_major_7
-    refute sidekiq_requirement.satisfied_by?(Gem::Version.new("8.0.0"))
+  def test_no_shipped_file_mentions_sidekiq
+    offenders = SPEC.files.select { |f| File.file?(File.join(ROOT, f)) && File.read(File.join(ROOT, f)).match?(/sidekiq/i) }
+    assert_empty offenders
+  end
+
+  def test_the_solid_queue_migration_and_worker_configuration_ship_with_the_gem
+    assert_includes SPEC.files, "db/migrate/20261204000001_create_solid_queue_tables.rb"
+    assert_includes SPEC.files, "config/solid_queue/queue.yml"
+    assert_includes SPEC.files, "config/solid_queue/recurring.yml"
   end
 end

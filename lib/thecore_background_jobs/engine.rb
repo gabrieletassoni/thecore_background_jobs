@@ -1,4 +1,33 @@
 module ThecoreBackgroundJobs
   class Engine < ::Rails::Engine
+    GEM_ROOT = File.expand_path("../..", __dir__)
+
+    # Finished jobs are deleted at once: only pending and failed ones stay in the database.
+    config.solid_queue.preserve_finished_jobs = false
+
+    # The worker's configuration ships with the gem: queue.yml (the installation's queues) and an
+    # empty recurring.yml (no static tasks; the scheduler runs the dynamic ones). A host's own
+    # config/queue.yml or config/recurring.yml, or SOLID_QUEUE_CONFIG / SOLID_QUEUE_RECURRING_SCHEDULE,
+    # still win. Set as environment variables so every entry point reads them: bin/jobs,
+    # `rails solid_queue:start`, and the jobs monitor.
+    initializer "thecore_background_jobs.solid_queue_config" do |app|
+      { "SOLID_QUEUE_CONFIG" => "queue.yml", "SOLID_QUEUE_RECURRING_SCHEDULE" => "recurring.yml" }.each do |variable, file|
+        next if ENV[variable].present? || app.root.join("config", file).exist?
+
+        ENV[variable] = File.join(GEM_ROOT, "config", "solid_queue", file)
+      end
+    end
+
+    # Validates THECORE_JOB_RETRIES and THECORE_FAILED_JOBS_KEPT (an invalid value refuses to boot,
+    # web and worker alike) and attaches the failure policy to ActiveJob::Base.
+    initializer "thecore_background_jobs.job_failure_policy" do
+      ThecoreBackgroundJobs::JobFailurePolicy.apply!
+      ThecoreBackgroundJobs.on_job_failure(ThecoreBackgroundJobs::DiscardedJobLogger)
+      ThecoreBackgroundJobs::KilledJobs.subscribe!
+    end
+
+    config.to_prepare do
+      SolidQueue::FailedExecution.include(ThecoreBackgroundJobs::FailedJobsPruning)
+    end
   end
 end

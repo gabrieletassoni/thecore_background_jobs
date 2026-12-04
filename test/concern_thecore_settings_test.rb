@@ -1,6 +1,6 @@
-# Self-contained: needs neither the dummy app nor a database (the concern is added to
-# ThecoreSettings::Setting, which this gem's dummy app doesn't have).
-#   ruby -Itest test/concern_thecore_settings_test.rb
+# Self-contained: needs neither the dummy app nor a database (ruby -Itest test/concern_thecore_settings_test.rb),
+# and also runs inside bin/test, where the app may boot after this file is loaded: the counting
+# update_cron_schedules is installed in setup, not at load time.
 require "minitest/autorun"
 require "active_support"
 require "active_support/concern"
@@ -10,8 +10,6 @@ require "stringio"
 module ThecoreBackgroundJobs
   class << self
     attr_accessor :reloads
-
-    def update_cron_schedules = self.reloads += 1
   end
 end
 
@@ -37,6 +35,12 @@ class ConcernThecoreSettingsTest < Minitest::Test
 
   def setup
     ThecoreBackgroundJobs.reloads = 0
+    @original = ThecoreBackgroundJobs.method(:update_cron_schedules) if ThecoreBackgroundJobs.respond_to?(:update_cron_schedules)
+    ThecoreBackgroundJobs.define_singleton_method(:update_cron_schedules) { self.reloads += 1 }
+  end
+
+  def teardown
+    ThecoreBackgroundJobs.define_singleton_method(:update_cron_schedules, @original) if @original
   end
 
   # A callback is lifecycle, not API: model_driven_api's a[methods] must never reach it (host Odoo #6314).

@@ -2,38 +2,74 @@
 
 ## What this is
 
-A Rails engine gem (Ruby) of the Thecore framework that wires **Sidekiq** into every Thecore host
-app: Sidekiq, `sidekiq-scheduler` (cron jobs), `sidekiq-failures`, `redis-namespace`, and the Sidekiq
-Web UI. Host apps get it through `thecore_backend_commons`, never declared directly. Part of the
-framework documented at https://github.com/gabrieletassoni/thecore/tree/release/3.
+A Rails engine gem (Ruby) of the Thecore framework that runs every Thecore host app's background
+jobs on **Solid Queue** (thecore ADR 0017; Sidekiq left in one step): the production queue adapter,
+Solid Queue's tables (in the app's own PostgreSQL database), the worker configuration, and the
+failure policy (failure hook, capped failed jobs, no retries by default). Host apps get it through
+`thecore_backend_commons`, never declared directly. Part of the framework documented at
+https://github.com/gabrieletassoni/thecore/tree/release/3.
 
 ## Key files
 
 | File | Purpose |
 |---|---|
-| `lib/thecore_background_jobs.rb` | Requires Sidekiq and friends; `email_setup` (SMTP options from `ThecoreSettings ns: :smtp`), `update_cron_schedules` |
-| `config/routes.rb` | Mounts `Sidekiq::Web` at `<RAILS_RELATIVE_URL_ROOT>/sidekiq`, admins only (`authenticate :user, ->(u) { u.admin? }`) |
-| `config/initializers/after_initialize.rb` | Loads cron schedules at boot; adds `ThecoreBackgroundSettingsConcern` to `ThecoreSettings::Setting` |
-| `config/initializers/concern_thecore_settings.rb` | Saving a Setting in `ns: "schedules"` reloads the Sidekiq cron schedules, no restart needed (the callback `reload_schedules` is private: never API, host Odoo #6314) |
+| `lib/thecore_background_jobs.rb` | Requires everything below; queue names (`queue_name`, `queue_names`); the failure hook (`on_job_failure`, `remove_job_failure_handler`, `job_failure_handlers`, `record_job_failure`); `email_setup` (SMTP options from `ThecoreSettings ns: :smtp`); `update_cron_schedules` (a no-op until #7) |
+| `lib/thecore_background_jobs/engine.rb` | `preserve_finished_jobs = false`; points `SOLID_QUEUE_CONFIG`/`SOLID_QUEUE_RECURRING_SCHEDULE` at `config/solid_queue/` unless the host has its own; applies `JobFailurePolicy`, registers `DiscardedJobLogger` and `KilledJobs`; includes `FailedJobsPruning` in `SolidQueue::FailedExecution` |
+| `lib/thecore_background_jobs/job_failure_policy.rb` | `THECORE_JOB_RETRIES` / `THECORE_FAILED_JOBS_KEPT`: validated at boot (invalid = refuses to boot); prepends `FailureRecording` and adds the global `retry_on` to `ActiveJob::Base` |
+| `lib/thecore_background_jobs/failure_recording.rb` | Wraps `ActiveJob::Base#perform_now`: a final failure goes to the hook, then is re-raised |
+| `lib/thecore_background_jobs/job_failure.rb` | `JobFailure` (Data): `job_name` (class or `Mailer#action`), `queue`, `job_id`, `global_ids`, `error`, `error_message`; never the arguments |
+| `lib/thecore_background_jobs/killed_jobs.rb` | Reports jobs failed with their dead worker (`fail_many_claimed.solid_queue`) |
+| `lib/thecore_background_jobs/failed_jobs_pruning.rb` | Keeps only the latest `THECORE_FAILED_JOBS_KEPT` failed executions |
+| `lib/thecore_background_jobs/discarded_job_logger.rb` | Default failure handler: one Rails log line per failure |
+| `config/initializers/queue_adapter.rb` | Production `queue_adapter = :solid_queue` |
 | `config/initializers/queues_config.rb` | ActiveStorage, ActionMailbox and mailer queues named `<COMPOSE_PROJECT_NAME>_<purpose>` (`notset_` when unset) |
-| `app/workers/demo_worker.rb` | Example worker on queue `<COMPOSE_PROJECT_NAME>_default`, `retry: false` |
+| `config/solid_queue/queue.yml`, `recurring.yml` | Worker configuration: one dispatcher, one worker on the installation's queues (polling 1 s), one scheduler (dynamic tasks) |
+| `db/migrate/20261204000001_create_solid_queue_tables.rb` | Solid Queue 1.7.2's schema as a migration (added to the app's migration paths by `config/initializers/add_to_db_migrations.rb`) |
+| `config/initializers/concern_thecore_settings.rb` | Saving a Setting in `ns: "schedules"` calls `update_cron_schedules` (the callback `reload_schedules` is private: never API, host Odoo #6314) |
+| `config/routes.rb` | Empty until the jobs monitor (#9) |
+| `docs/adr/0001-failed-jobs-recorded-not-retried.md` | Why the failure policy looks like this |
 
 ## Conventions
 
-- Queue names always start with `ENV["COMPOSE_PROJECT_NAME"]`, so several installations can share
-  one Redis.
-- Cron schedules live in `ThecoreSettings` (`ns: "schedules"`, key `cron_for_<job_name>`), editable
-  from RailsAdmin at runtime.
-- The production `queue_adapter = :sidekiq` is not set here: `thecore_backend_commons` imposes it.
+- Queue names always start with `ENV["COMPOSE_PROJECT_NAME"]`; the worker polls exactly
+  `ThecoreBackgroundJobs.queue_names` (exact names are Solid Queue's fastest query). A job on any
+  other queue never runs.
+- The worker container runs the host's `bin/jobs`, Solid Queue's standard script (copy of
+  `test/dummy/bin/jobs`): one per installation, so there is one scheduler; no Puma plugin.
+- Failure handlers receive a `JobFailure`, never the job's arguments. Hosts register theirs with
+  `ThecoreBackgroundJobs.on_job_failure(handler)` from an initializer; they never write `retry_on`.
+- Never reference Sidekiq here: `test/gemspec_dependencies_test.rb` fails if a shipped file mentions it.
+- Cron schedules live in `ThecoreSettings` (`ns: "schedules"`, key `cron_for_<job_name>`); loading them
+  into Solid Queue's recurring tasks is thecore_background_jobs#7.
 
 ## Running tests
 
-The suite is the generated engine skeleton: `test/thecore_background_jobs_test.rb` plus a dummy
-app under `test/dummy`, run with `bin/test`. Tests run on **PostgreSQL only**, never SQLite, like
-every Thecore gem. Add a test with any change. The skeleton needs `sqlite3`, which the devcontainer doesn't
-install, so behaviour tests are self-contained Minitest files needing no dummy app or database:
-`test/concern_thecore_settings_test.rb` and `test/gemspec_dependencies_test.rb` (the Sidekiq floor) (run with `ruby -Itest <file>` inside any bundle that has
-`activesupport`, e.g. the host's).
+Tests run on **PostgreSQL only**, never SQLite. The dummy app (`test/dummy`) connects to `PGHOST`
+(default `db`), `PGPORT`, `PGUSER`/`PGPASSWORD` (default `postgres`), and the test database is
+`THECORE_BG_JOBS_TEST_DB` (default `thecore_background_jobs_test`). The test helper creates it
+when missing and runs every migration the app sees (this gem's, thecore_settings', the dummy
+app's), so there is no schema.rb. When `DATABASE_URL` is set (the devcontainer points it at the
+host's dev database), `test/dummy/config/boot.rb` keeps its server and credentials but swaps in
+the same database name. Give each parallel run its own database name:
+
+```bash
+bundle install
+THECORE_BG_JOBS_TEST_DB=thecore_background_jobs_test_<branch> bin/test          # whole suite
+THECORE_BG_JOBS_TEST_DB=thecore_background_jobs_test_<branch> bin/test test/worker_test.rb
+```
+
+- Tests that need Solid Queue's tables or a real worker include `SolidQueueTestHelper`
+  (`test/support/solid_queue_test_helper.rb`): no transaction, tables cleaned, query cache off,
+  `with_solid_queue_adapter` to enqueue for real, `run_worker(env:) { condition }` to run the dummy
+  app's `bin/jobs` until the condition holds, `boot_app(script, env)` to boot in a fresh process
+  (for the boot-time environment variables).
+- `test/dummy/app/jobs/probe_job.rb` (from `ActiveJob::Base`, like the ATOMs' jobs),
+  `application_probe_job.rb`, `app/mailers/probe_mailer.rb` and `ProbeRecord` are the jobs the tests
+  run; `config/initializers/failure_probe.rb` writes every failure as a JSON line to
+  `THECORE_BG_JOBS_FAILURE_LOG` in a worker the tests start.
+- `test/concern_thecore_settings_test.rb` and `test/gemspec_dependencies_test.rb` are
+  self-contained (`ruby -Itest <file>`) and also run inside `bin/test`.
+- CI (`.github/workflows/gempush.yml`) runs the suite on PostgreSQL 15 before publishing.
 
 ## Release
 

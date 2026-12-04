@@ -10,7 +10,7 @@ module ThecoreBackgroundSettingsConcern
     private
 
     # Callback, never API: private so model_driven_api's a[methods] can't reach it (it rewrites
-    # the Sidekiq cron in Redis, which the read-only guard can't see; host Odoo #6314).
+    # the job schedules, which the read-only guard can't see; host Odoo #6314).
     def reload_schedules
         # Reload changes to schedule
         ThecoreBackgroundJobs.update_cron_schedules if self.ns == "schedules" && !self.raw.blank?

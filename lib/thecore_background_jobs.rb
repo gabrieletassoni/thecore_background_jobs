@@ -1,11 +1,61 @@
-require 'redis-namespace'
-require 'sidekiq'
-require 'sidekiq-scheduler'
-require 'sidekiq-failures'
+require "solid_queue"
+require "thecore_settings"
+require "thecore_background_jobs/job_failure_policy"
+require "thecore_background_jobs/job_failure"
+require "thecore_background_jobs/discarded_job_logger"
+require "thecore_background_jobs/failure_recording"
+require "thecore_background_jobs/failed_jobs_pruning"
+require "thecore_background_jobs/killed_jobs"
 require "thecore_background_jobs/engine"
 
 module ThecoreBackgroundJobs
-  # Your code goes here...
+  # The queues of this installation, named "<COMPOSE_PROJECT_NAME>_<purpose>" ("notset_" when unset):
+  # config/initializers/queues_config.rb assigns them, and config/solid_queue/queue.yml makes the
+  # worker poll exactly these (exact names: Solid Queue's fastest query).
+  QUEUE_PURPOSES = %w[default mailers storage_analysis storage_purge mailbox_incinerate mailbox_routing].freeze
+
+  def self.queue_name(purpose)
+    "#{ENV["COMPOSE_PROJECT_NAME"].presence || "notset"}_#{purpose}"
+  end
+
+  def self.queue_names
+    QUEUE_PURPOSES.map { |purpose| queue_name(purpose) }
+  end
+
+  # The failure hook. Registers +handler+ (anything responding to call(failure), or a block), called
+  # once for every background job that finally fails, whatever its class (ActiveJob::Base, mail jobs
+  # included) and whatever made it fail: an exception left perform_now after the retries
+  # THECORE_JOB_RETRIES allows, or its worker died. It receives a ThecoreBackgroundJobs::JobFailure
+  # (job name, queue, job id, GlobalIDs, error; never the arguments). A handler that raises is logged
+  # and skipped; the job's own error is still raised. Registering the same handler twice is a no-op.
+  # The engine registers DiscardedJobLogger; a host adds its own from an initializer, e.g.
+  #   ThecoreBackgroundJobs.on_job_failure(JobFailureLog)
+  # Returns the handler.
+  def self.on_job_failure(handler = nil, &block)
+    handler ||= block
+    raise ArgumentError, "on_job_failure needs a handler responding to call(failure), or a block" unless handler.respond_to?(:call)
+
+    @job_failure_handlers = (job_failure_handlers + [handler]).uniq
+    handler
+  end
+
+  def self.remove_job_failure_handler(handler)
+    @job_failure_handlers = job_failure_handlers - [handler]
+  end
+
+  def self.job_failure_handlers
+    @job_failure_handlers ||= []
+  end
+
+  # Passes +failure+ (a JobFailure) to every handler; never raises.
+  def self.record_job_failure(failure)
+    job_failure_handlers.each do |handler|
+      handler.call(failure)
+    rescue StandardError => e
+      Rails.logger.error("ThecoreBackgroundJobs failure handler #{handler} raised #{e.class}: #{e.message}")
+    end
+  end
+
   def self.email_setup
     # Fill variables with the correct values
     domain = ThecoreSettings::Setting.where(ns: :smtp, key: :domain).first.raw
@@ -29,34 +79,9 @@ module ThecoreBackgroundJobs
     delivery_options
   end
 
+  # Cron schedules move to Solid Queue's recurring tasks in thecore_background_jobs#7 (S1.2); until
+  # then nothing loads them.
   def self.update_cron_schedules
-    # {
-    #  "AlertForLongTermStockJob"=>{"cron"=>"0 0 9 * * *", "queue"=>"notset_default", "description"=>"This job Alerts a reference email for items in stock for too long", "enabled"=>true, "class"=>"AlertForLongTermStockJob"}, 
-    #  "ScheduleEmployeeReminderForInStockParcelsJob"=>{"cron"=>"0 0 8,14 * * *", "queue"=>"notset_default", "description"=>"This job checks periodically for new received parcels", "enabled"=>true, "class"=>"ScheduleEmployeeReminderForInStockParcelsJob"}
-    # }
-    begin
-      Sidekiq.get_all_schedules.each_pair do |key, config|
-        Rails.logger.info "Key: #{key}, Config: #{config}"
-        schedule = "cron_for_#{key.underscore}"
-        setting = ThecoreSettings::Setting.where(ns: "schedules", key: schedule).pluck(:raw).first
-        Rails.logger.info "Setting is #{schedule} = #{setting}"
-        # Installing initial sidekiq.yml configuration if setting is not present
-        if setting.blank?
-          Rails.logger.info "Setting #{schedule} doesn't exist, creating based on current value: #{config["cron"]}"
-          ThecoreSettings::Setting.create(ns: "schedules", key: schedule, raw: config["cron"])
-          # Settings.ns("schedules").send("#{schedule}=", config["cron"])
-        elsif config["cron"].squeeze(" ").strip != setting.squeeze(" ").strip
-          # If we have a setting and is different from the currently loaded, then replace it 
-          # in scheduler configuration
-          Rails.logger.info "Setting #{schedule} exists: #{setting}"
-          Sidekiq.set_schedule(key, { cron: setting.squeeze(" ").strip, queue: "#{ENV["COMPOSE_PROJECT_NAME"].presence || 'notset'}_default", class: key })
-          Rails.logger.info "Reloading schedules"
-          SidekiqScheduler::Scheduler.instance.reload_schedule!
-        end
-      end 
-    rescue => exception
-      Rails.logger.info "Thecore Background Jobs: REDIS not reachable:"
-      Rails.logger.info exception.message
-    end
+    Rails.logger.info "Thecore Background Jobs: cron schedules are not loaded yet (thecore_background_jobs#7)"
   end
 end

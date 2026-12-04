@@ -23,9 +23,8 @@ Gem::Specification.new do |spec|
     Dir["{app,config,db,lib}/**/*", "MIT-LICENSE", "Rakefile", "README.md"]
   end
 
-  spec.add_dependency 'redis-namespace', '~> 1.8'
-  # >= 7.3.10: first 7.3 that locks connection_pool < 3, so every host resolves the same (host Odoo #6511)
-  spec.add_dependency 'sidekiq', '~> 7.3', '>= 7.3.10'
-  spec.add_dependency 'sidekiq-scheduler', '~> 5.0'
-  spec.add_dependency 'sidekiq-failures', '~> 1.0'
+  # Solid Queue runs every job in the app's own PostgreSQL database (thecore ADR 0017).
+  spec.add_dependency "solid_queue", "~> 1.7", ">= 1.7.2"
+  # Cron schedules live in ThecoreSettings (ns "schedules"), and the gem adds a concern to its Setting.
+  spec.add_dependency "thecore_settings", "~> 3.1"
 end

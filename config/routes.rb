@@ -1,9 +1,4 @@
+# The jobs monitor (Mission Control - Jobs at /jobs, admins only) is mounted here by
+# thecore_background_jobs#9.
 Rails.application.routes.draw do
-    require 'sidekiq/web'
-    require 'sidekiq-scheduler/web'
-    
-    # Allow any authenticated User with admin capability
-    authenticate :user, lambda { |u| u.admin? } do
-        mount Sidekiq::Web => "#{ENV.fetch('RAILS_RELATIVE_URL_ROOT', '/')}/sidekiq".gsub('//', '/')
-    end
 end
