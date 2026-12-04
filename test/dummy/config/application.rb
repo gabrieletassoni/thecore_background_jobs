@@ -11,6 +11,10 @@ module Dummy
   class Application < Rails::Application
     config.load_defaults Rails::VERSION::STRING.to_f
 
+    # Devise's Warden middleware, as in every host (thecore_auth_commons): the jobs monitor reads
+    # the signed-in user from it. Tests sign in with Warden::Test::Helpers#login_as.
+    config.middleware.use Warden::Manager
+
     # Configuration for the application, engines, and railties goes here.
     #
     # These settings can be overridden in specific environments using the files

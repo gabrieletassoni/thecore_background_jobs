@@ -1,4 +1,5 @@
 require "solid_queue"
+require "mission_control/jobs"
 require "thecore_settings"
 require "thecore_background_jobs/job_failure_policy"
 require "thecore_background_jobs/job_failure"
@@ -7,6 +8,7 @@ require "thecore_background_jobs/failure_recording"
 require "thecore_background_jobs/failed_jobs_pruning"
 require "thecore_background_jobs/killed_jobs"
 require "thecore_background_jobs/schedules"
+require "thecore_background_jobs/admin_constraint"
 require "thecore_background_jobs/engine"
 
 module ThecoreBackgroundJobs
@@ -21,6 +23,12 @@ module ThecoreBackgroundJobs
 
   def self.queue_names
     QUEUE_PURPOSES.map { |purpose| queue_name(purpose) }
+  end
+
+  # Where the jobs monitor (Mission Control - Jobs, admins only) is mounted: "/jobs" under
+  # RAILS_RELATIVE_URL_ROOT. The admin UI links and frames this path, never a literal.
+  def self.monitor_path
+    "#{ENV.fetch("RAILS_RELATIVE_URL_ROOT", "/")}/jobs".squeeze("/")
   end
 
   # The failure hook. Registers +handler+ (anything responding to call(failure), or a block), called

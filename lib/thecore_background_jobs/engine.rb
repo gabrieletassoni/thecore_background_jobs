@@ -5,6 +5,14 @@ module ThecoreBackgroundJobs
     # Finished jobs are deleted at once: only pending and failed ones stay in the database.
     config.solid_queue.preserve_finished_jobs = false
 
+    # The jobs monitor (Mission Control - Jobs, mounted by config/routes.rb) always reads Solid Queue,
+    # whatever the environment's adapter, and only behind MonitorController's admin check: that check
+    # replaces Mission Control's HTTP basic auth, which is therefore off. Set here, in the shared
+    # configuration, so Mission Control's before_initialize picks them up.
+    config.mission_control.jobs.adapters = Set[:solid_queue]
+    config.mission_control.jobs.base_controller_class = "ThecoreBackgroundJobs::MonitorController"
+    config.mission_control.jobs.http_basic_auth_enabled = false
+
     # The worker's configuration ships with the gem: queue.yml (the installation's queues) and an
     # empty recurring.yml (no static tasks; the scheduler runs the dynamic ones). A host's own
     # config/queue.yml or config/recurring.yml, or SOLID_QUEUE_CONFIG / SOLID_QUEUE_RECURRING_SCHEDULE,
