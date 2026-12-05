@@ -23,7 +23,7 @@ https://github.com/gabrieletassoni/thecore/tree/release/3.
 | `lib/thecore_background_jobs/failed_jobs_pruning.rb` | Keeps only the latest `THECORE_FAILED_JOBS_KEPT` failed executions |
 | `lib/thecore_background_jobs/discarded_job_logger.rb` | Default failure handler: one Rails log line per failure |
 | `config/initializers/queue_adapter.rb` | Production `queue_adapter = :solid_queue` |
-| `config/initializers/queues_config.rb` | ActiveStorage, ActionMailbox and mailer queues named `<COMPOSE_PROJECT_NAME>_<purpose>` (`notset_` when unset) |
+| `config/initializers/queues_config.rb` | ActiveStorage (analysis, purge, transform, preview_image, mirror), ActionMailbox and mailer queues named `<COMPOSE_PROJECT_NAME>_<purpose>` (`notset_` when unset), and `ActiveJob::Base.default_queue_name` = `queue_name(:default)` for jobs without `queue_as` (Turbo's); `test/framework_job_queues_test.rb` checks every framework job is on a polled queue |
 | `config/solid_queue/queue.yml`, `recurring.yml` | Worker configuration: one dispatcher, one worker on the installation's queues (polling 1 s), one scheduler (dynamic tasks) |
 | `db/migrate/20261204000001_create_solid_queue_tables.rb` | Solid Queue 1.7.2's schema as a migration (added to the app's migration paths by `config/initializers/add_to_db_migrations.rb`) |
 | `lib/thecore_background_jobs/schedules.rb` | `Schedules`: the `cron_for_*` Settings become Solid Queue dynamic recurring tasks (`sync!`, at boot and after each committed change; `write(job_class_name, cron)` for code that sets one; blank = off; `settings` / `setting_job_names` list the `cron_for_*` Settings) |
