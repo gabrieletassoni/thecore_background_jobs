@@ -30,7 +30,7 @@ https://github.com/gabrieletassoni/thecore/tree/release/3.
 | `lib/thecore_background_jobs/boot_safety.rb` | `BootSafety.tables_ready?(*models)` and `BootSafety.log(component, level, message)`, shared by the boot-time steps (`Schedules.sync!`, `RedisImport.run!`) so they never break a boot |
 | `lib/thecore_background_jobs/redis_import.rb` | `RedisImport.run!` (at boot, after `Schedules.sync!`): the first boot with `REDIS_URL` set moves the installation's pending (`queue:<its queue_names>`) and scheduled (`schedule`) Sidekiq jobs to Solid Queue keeping their time (native `PrintWorker`/`ImportItemCodesFromXlsWorker` become `PrintJob`/`ImportItemCodesFromXlsJob` when defined, and their schedules those jobs' `cron_for_*` Settings: `NATIVE_WORKERS`), deletes each from Redis after its commit, skips `retry`/`dead`/`failed`, writes the effective schedules (sidekiq-scheduler's `schedules` hash, else the host's `config/sidekiq.yml`; other `cron_for_*` blanked) and logs a summary (Rails log, plus an `info` `IntegrationLog` when the host has that model). Once per installation: marker Setting `thecore_background_jobs.redis_import_done_at`; `rails thecore_background_jobs:redis_import` forces a rerun. The only shipped file allowed to know Sidekiq's Redis layout; removed once every installation has run it |
 | `config/initializers/concern_thecore_settings.rb` | `after_commit` on a `cron_for_*` Setting (or one renamed away from it) runs `Schedules.sync!` (the callback `reload_schedules` is private: never API, host Odoo #6314) |
-| `config/initializers/after_initialize.rb` | Includes the concern into `ThecoreSettings::Setting`, then `Schedules.sync!` at boot (skipped while the tables don't exist) |
+| `config/initializers/after_initialize.rb` | Includes the concern into `ThecoreSettings::Setting`, then `Schedules.sync!` at boot (skipped while the tables don't exist), then `RedisImport.run!` unless `config.thecore_background_jobs.redis_import_at_boot` (engine default `true`) is `false` |
 | `config/routes.rb` | Mounts Mission Control – Jobs at `monitor_path` behind `AdminConstraint`; `/sidekiq(/*path)` → 301 to it (the only mention of Sidekiq allowed in shipped files) |
 | `lib/thecore_background_jobs/admin_constraint.rb` | `AdminConstraint.matches?(request)`: Warden's `:user` (Devise's scope) with `admin?`; otherwise the router answers 404 |
 | `app/controllers/thecore_background_jobs/monitor_controller.rb` | Mission Control's `base_controller_class`: 403 unless `AdminConstraint` matches, which is why its HTTP basic auth is off (set in the engine with `adapters = [:solid_queue]`) |
@@ -45,7 +45,10 @@ https://github.com/gabrieletassoni/thecore/tree/release/3.
   create with `bin/rails generate thecore_background_jobs:install`
   (`lib/generators/thecore_background_jobs/install/`, template `templates/jobs`; the dummy app's
   `test/dummy/bin/jobs` must stay identical, `test/generators/install_generator_test.rb` checks):
-  one per installation, so there is one scheduler; no Puma plugin.
+  one per installation, so there is one scheduler; no Puma plugin. The generator also writes
+  `config.thecore_background_jobs.redis_import_at_boot = false` into the host's
+  `config/environments/test.rb`, so host test boots never import from the development Redis (the
+  dummy sets it only with `DUMMY_REDIS_IMPORT_AT_BOOT=false`, so other boot tests see the default).
 - Failure handlers receive a `JobFailure`, never the job's arguments. Hosts register theirs with
   `ThecoreBackgroundJobs.on_job_failure(handler)` from an initializer; they never write `retry_on`.
 - Never reference Sidekiq here: `test/gemspec_dependencies_test.rb` fails if a shipped file mentions it.

@@ -288,6 +288,7 @@ class RedisImportTest < ActiveSupport::TestCase
     Rails.logger = previous
   end
 
+  # The dummy leaves redis_import_at_boot at the gem's default here: on.
   test "the first boot with REDIS_URL set imports" do
     push_active_job(ProbeJob.new(tmp_path("runs.log")))
 
@@ -298,4 +299,20 @@ class RedisImportTest < ActiveSupport::TestCase
     assert_equal 1, SolidQueue::Job.count
     assert_equal 0, queue_length(default_queue)
   end
+
+  test "with redis_import_at_boot off (a host's test environment) the boot imports nothing, an explicit run still does" do
+    push_active_job(ProbeJob.new(tmp_path("runs.log")))
+
+    output, status = boot_app(<<~RUBY, "REDIS_URL" => redis_url, "DUMMY_REDIS_IMPORT_AT_BOOT" => "false")
+      puts [Rails.configuration.thecore_background_jobs.redis_import_at_boot, ThecoreBackgroundJobs::RedisImport.done?, SolidQueue::Job.count].inspect
+    RUBY
+
+    assert status.success?, output
+    assert_equal [false, false, 0].inspect, output.lines.last.strip
+    assert_equal 1, queue_length(default_queue), "the job stays in Redis"
+
+    assert ThecoreBackgroundJobs::RedisImport.run!(redis_url: redis_url, force: true), "the rake task's explicit run imports"
+    assert_equal 1, SolidQueue::Job.count
+  end
+
 end

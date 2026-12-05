@@ -26,6 +26,37 @@ class InstallGeneratorTest < Rails::Generators::TestCase
     assert File.executable?(File.join(destination_root, "bin/jobs")), "bin/jobs must be executable"
   end
 
+  TEST_ENV = <<~RUBY.freeze
+    Rails.application.configure do
+      config.cache_classes = true
+    end
+  RUBY
+
+  def write_test_env
+    path = File.join(destination_root, "config/environments/test.rb")
+    FileUtils.mkdir_p(File.dirname(path))
+    File.write(path, TEST_ENV)
+  end
+
+  test "turns the first-boot Redis import off in the host's test environment, once" do
+    write_test_env
+
+    run_generator
+    run_generator
+
+    assert_file "config/environments/test.rb" do |content|
+      assert_equal 1, content.scan("config.thecore_background_jobs.redis_import_at_boot = false").size
+      assert_match(/\ARails\.application\.configure do\n.*redis_import_at_boot = false\n.*config\.cache_classes = true\nend\n\z/m, content)
+    end
+  end
+
+  test "without a test environment file it only writes bin/jobs" do
+    run_generator
+
+    assert_file "bin/jobs"
+    assert_no_file "config/environments/test.rb"
+  end
+
   test "the dummy app's bin/jobs is what the generator writes" do
     assert_equal BIN_JOBS, File.read(File.expand_path("../dummy/bin/jobs", __dir__))
   end

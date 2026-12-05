@@ -41,6 +41,10 @@ Rails.application.configure do
   # As in a generated host app: jobs are only enqueued in tests, unless a test picks another adapter.
   config.active_job.queue_adapter = :test
 
+  # What `thecore_background_jobs:install` writes into a host's test environment, here only when a
+  # test asks (DUMMY_REDIS_IMPORT_AT_BOOT=false), so the other boot tests see the gem's default (on).
+  config.thecore_background_jobs.redis_import_at_boot = false if ENV["DUMMY_REDIS_IMPORT_AT_BOOT"] == "false"
+
   # Tell Action Mailer not to deliver emails to the real world.
   # The :test delivery method accumulates sent emails in the
   # ActionMailer::Base.deliveries array.
