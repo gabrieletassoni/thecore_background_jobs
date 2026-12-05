@@ -1,5 +1,10 @@
 # Changelog
 
+## [3.3.0] - 2026-12-05
+
+### Fixed
+- Framework jobs no longer land on the literal `default` queue, which the worker never polls: ActiveStorage's `TransformJob` and `PreviewImageJob` now run on `<COMPOSE_PROJECT_NAME>_storage_analysis` and `MirrorJob` on `_default` (`config.active_storage.queues.transform` / `.preview_image` / `.mirror`), and every job without its own `queue_as` (Turbo's broadcast jobs, always loaded through Mission Control; turbo-rails has no queue setting) gets `ActiveJob::Base.default_queue_name = ThecoreBackgroundJobs.queue_name(:default)`. No new queue names: `QUEUE_PURPOSES` and `config/solid_queue/queue.yml` are unchanged.
+
 ## [3.2.0] - 2026-12-05
 
 ### Added
