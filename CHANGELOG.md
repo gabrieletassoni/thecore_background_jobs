@@ -1,5 +1,10 @@
 # Changelog
 
+## [3.2.0] - 2026-12-05
+
+### Added
+- `config.thecore_background_jobs.redis_import_at_boot` (default `true`): set it to `false` and the boot skips the first-boot Redis import (`RedisImport.run!`); `rails thecore_background_jobs:redis_import` still runs it. `bin/rails generate thecore_background_jobs:install` now writes it as `false` into the host's `config/environments/test.rb` (once), so a host's test boots with the development `REDIS_URL` no longer move that Redis's pending jobs into the test database. Hosts already installed run the generator again (keep `bin/jobs`) or add the line by hand.
+
 ## [3.1.0] - 2026-12-04
 
 Solid Queue replaces Sidekiq in one step (thecore ADR 0017, thecore_background_jobs#6). Nothing changes for operators once the host is updated, but **host code has to adapt**: release together with the `thecore_backend_commons` version that stops imposing `:sidekiq` and drops its `JobFailurePolicy`/`DiscardedJobLogger` (thecore_backend_commons#10).
