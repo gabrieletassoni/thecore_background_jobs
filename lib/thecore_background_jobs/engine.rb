@@ -2,6 +2,14 @@ module ThecoreBackgroundJobs
   class Engine < ::Rails::Engine
     GEM_ROOT = File.expand_path("../..", __dir__)
 
+    # config.thecore_background_jobs.redis_import_at_boot: whether the boot runs the first-boot Redis
+    # import (RedisImport.run!). On by default; a host turns it off in config/environments/test.rb
+    # (`thecore_background_jobs:install` writes the line), so its test boots never move the
+    # development Redis's jobs into the test database. `rails thecore_background_jobs:redis_import`
+    # still runs it.
+    config.thecore_background_jobs = ActiveSupport::OrderedOptions.new
+    config.thecore_background_jobs.redis_import_at_boot = true
+
     # Finished jobs are deleted at once: only pending and failed ones stay in the database.
     config.solid_queue.preserve_finished_jobs = false
 
