@@ -251,8 +251,15 @@ class RedisImportTest < ActiveSupport::TestCase
     assert RedisImport.done?, "logged and done: the payload stays for an operator to inspect"
   end
 
+  test "the suite never reaches a real Redis: every RedisClient of the test environment is the fake" do
+    assert_instance_of FakeRedisClient, RedisClient.new(url: "redis://localhost:6379/0")
+    output, status = boot_app("puts RedisClient.new(url: 'redis://localhost:6379/0').class")
+    assert status.success?, output
+    assert_equal "FakeRedisClient", output.lines.last.strip
+  end
+
   test "Redis unreachable: logged, not done, retried at the next boot" do
-    assert_nil RedisImport.run!(redis_url: "redis://127.0.0.1:1/13")
+    assert_nil RedisImport.run!(redis_url: FakeRedisClient::UNREACHABLE_URL)
     assert_not RedisImport.done?
   end
 
@@ -292,7 +299,7 @@ class RedisImportTest < ActiveSupport::TestCase
   test "the first boot with REDIS_URL set imports" do
     push_active_job(ProbeJob.new(tmp_path("runs.log")))
 
-    output, status = boot_app("puts ThecoreBackgroundJobs::RedisImport.done?", "REDIS_URL" => redis_url)
+    output, status = boot_app("puts ThecoreBackgroundJobs::RedisImport.done?", "REDIS_URL" => redis_url, **fake_redis_env)
 
     assert status.success?, output
     assert_equal "true", output.lines.last.strip
@@ -303,7 +310,7 @@ class RedisImportTest < ActiveSupport::TestCase
   test "with redis_import_at_boot off (a host's test environment) the boot imports nothing, an explicit run still does" do
     push_active_job(ProbeJob.new(tmp_path("runs.log")))
 
-    output, status = boot_app(<<~RUBY, "REDIS_URL" => redis_url, "DUMMY_REDIS_IMPORT_AT_BOOT" => "false")
+    output, status = boot_app(<<~RUBY, "REDIS_URL" => redis_url, "DUMMY_REDIS_IMPORT_AT_BOOT" => "false", **fake_redis_env)
       puts [Rails.configuration.thecore_background_jobs.redis_import_at_boot, ThecoreBackgroundJobs::RedisImport.done?, SolidQueue::Job.count].inspect
     RUBY
 
@@ -314,5 +321,4 @@ class RedisImportTest < ActiveSupport::TestCase
     assert ThecoreBackgroundJobs::RedisImport.run!(redis_url: redis_url, force: true), "the rake task's explicit run imports"
     assert_equal 1, SolidQueue::Job.count
   end
-
 end
