@@ -69,6 +69,18 @@ class JobsMonitorTest < ActionDispatch::IntegrationTest
     assert_not SolidQueue::Job.exists?(job.id)
   end
 
+  test "an admin's retry without the CSRF token is refused and the job stays failed" do
+    job = failed_probe_job
+    sign_in(admin: true)
+    previous = ActionController::Base.allow_forgery_protection
+    ActionController::Base.allow_forgery_protection = true
+    post "/jobs/applications/dummy/jobs/#{job.active_job_id}/retry"
+    assert_response :unprocessable_content
+    assert SolidQueue::FailedExecution.exists?(job_id: job.id)
+  ensure
+    ActionController::Base.allow_forgery_protection = previous
+  end
+
   test "the monitor's own controllers refuse a non-admin even without the route constraint" do
     warden = Struct.new(:user) { def authenticate(scope:) = (user if scope == :user) }
     [nil, MonitorUser.new(false)].each do |user|
