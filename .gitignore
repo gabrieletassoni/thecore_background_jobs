@@ -237,3 +237,5 @@ fabric.properties
 # *.ipr
 # End of https://www.gitignore.io/api/linux,osx,windows,rails,ruby,rubymine
 
+# rubocop: downloaded cache of the ATOM CI line base
+.rubocop-https*
