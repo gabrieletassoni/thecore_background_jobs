@@ -21,3 +21,4 @@ require "rails/test_help"
 
 require_relative "support/solid_queue_test_helper"
 require_relative "support/redis_test_helper"
+require_relative "support/junit_report"
