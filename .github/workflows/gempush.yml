@@ -1,105 +1,24 @@
-name: Ruby Gem
+# Thin caller of the ATOM CI line (thecore ADR 0011): lint, Dummy app tests, security, SBOM and the
+# licence report at every push / PR and nightly, and on release/3 the gem is published only when
+# every job is green. Licence gate report-only until thecore_settings declares its licence
+# (thecore_settings#23), then add `licence-gate: blocking` under `with:`.
+name: ATOM CI
 
-# Publish only from the release branch: a version bump pushed to any other branch must never reach RubyGems.
 on:
   push:
-    branches:
-      - release/3
   pull_request:
-    branches:
-      - release/3
+    branches: [release/3]
+  schedule:
+    - cron: "0 4 * * *" # Nightly, 05:00 Europe/Rome in winter (GitHub cron is UTC)
+  workflow_dispatch:
+
+permissions:
+  contents: write # the release moment tags and creates the GitHub release
 
 jobs:
-  # The suite runs on PostgreSQL 15 (never SQLite), with real Solid Queue workers (bin/jobs), and a
-  # real Redis for the first-boot Redis import's tests.
-  test:
-    name: Test suite
-    runs-on: ubuntu-latest
-    services:
-      postgres:
-        image: postgres:15-bookworm
-        env:
-          POSTGRES_PASSWORD: postgres
-        ports:
-          - 5432:5432
-        options: >-
-          --health-cmd pg_isready
-          --health-interval 5s
-          --health-timeout 5s
-          --health-retries 10
-      redis:
-        image: redis:7-alpine
-        ports:
-          - 6379:6379
-        options: >-
-          --health-cmd "redis-cli ping"
-          --health-interval 5s
-          --health-timeout 5s
-          --health-retries 10
-    env:
-      PGHOST: localhost
-      PGPORT: 5432
-      PGUSER: postgres
-      PGPASSWORD: postgres
-      RAILS_ENV: test
-      COMPOSE_PROJECT_NAME: ci
-      THECORE_BG_JOBS_TEST_REDIS_URL: redis://localhost:6379/13
-    steps:
-    - uses: actions/checkout@v4
-    - uses: ruby/setup-ruby@v1
-      with:
-        ruby-version: '3.3'
-        bundler-cache: true
-    - name: Run test suite
-      run: bin/test
-
-  build:
-    name: Build + Publish
-    needs: test
-    if: github.event_name == 'push'
-    runs-on: ubuntu-latest
-
-    steps:
-    - uses: actions/checkout@v3
-    # Check the version if it already exists as a tag, if so set a variable to use as a condition in order 
-    # to skip next steps without failing the job, using Env File to store the variable
-    - name: Check if version already exists
-      id: check_version
-      run: |
-        version=$(grep -oP 'VERSION = "\K[^"]+' lib/*/version.rb | awk -F'.' '{print $1"."$2"."$3}')
-        git fetch --unshallow --tags
-        echo $?
-        if git tag --list | grep -q $version;
-        then
-          echo "Version $version already exists"
-          echo "version_exists=true" >> "$GITHUB_ENV"
-        else
-          echo "Version $version does not exist"
-          echo "version_exists=false" >> "$GITHUB_ENV"
-        fi
-    # If the version already exists, skip the next steps
-    - uses: ruby/setup-ruby@v1
-      if: env.version_exists == 'false'
-      with:
-        ruby-version: '3' # Not needed with a .ruby-version file
-        bundler-cache: true # runs 'bundle install' and caches installed gems automatically
-    # sets the git tag to the same version as the gem
-    - name: Set git tag
-      if: env.version_exists == 'false'
-      run: |
-        git config --local user.email "noreply@alchemic.it"
-        git config --local user.name "AlchemicIT"
-        version=$(grep -oP 'VERSION = "\K[^"]+' lib/*/version.rb | awk -F'.' '{print $1"."$2"."$3}')
-        git tag -a $version -m "Version $version"
-        git push --tags
-    - name: Publish to RubyGems
-      if: env.version_exists == 'false'
-      run: |
-        mkdir -p $HOME/.gem
-        touch $HOME/.gem/credentials
-        chmod 0600 $HOME/.gem/credentials
-        printf -- "---\n:rubygems_api_key: ${GEM_HOST_API_KEY}\n" > $HOME/.gem/credentials
-        gem build *.gemspec
-        gem push *.gem
-      env:
-        GEM_HOST_API_KEY: ${{secrets.RUBYGEMS_AUTH_TOKEN}}
+  atom-ci:
+    uses: gabrieletassoni/thecore/.github/workflows/atom-ci.yml@atom-ci/v3
+    with:
+      publish-target: rubygems
+    secrets:
+      RUBYGEMS_AUTH_TOKEN: ${{ secrets.RUBYGEMS_AUTH_TOKEN }}
