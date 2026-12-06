@@ -1,25 +1,19 @@
 source "https://rubygems.org"
-git_source(:github) { |repo| "https://github.com/#{repo}.git" }
 
-# Specify your gem's dependencies in thecore_background_jobs.gemspec.
+# Runtime dependencies (Rails included) live only in thecore_background_jobs.gemspec (thecore ADR
+# 0012): the Dummy app (test/dummy) declares only this ATOM, so a missing one shows up as a gemspec bug.
 gemspec
 
-# The Rails line this suite runs on: Rails 8.1, like every release/3 host (thecore#41).
-gem "rails", "~> 8.1", ">= 8.1.4.1"
+# Dev/test only. The suite runs on PostgreSQL, never SQLite, and never on a real Redis.
+gem "pg", "~> 1.1"
+# Rails' test runner breaks on minitest 6.
 gem "minitest", "~> 5.25"
+# JUnit XML report in CI (test/support/junit_report.rb, only when JUNIT_REPORT_DIR is set).
+gem "minitest-reporters", "~> 1.8"
 
-# PostgreSQL only, never SQLite: Solid Queue's tables live in the app's own PostgreSQL database.
-gem "pg"
-
-# Start debugger with binding.b [https://github.com/ruby/debug]
-# gem "debug", ">= 1.0.0"
-
-# config/initializers/abilities.rb needs CanCan, which hosts get from thecore_backend_commons.
-gem "cancancan"
-
-# The jobs monitor's admin constraint reads the signed-in user from Warden, as Devise leaves it in
-# the hosts (thecore_auth_commons); the dummy app runs Warden's middleware the same way.
-gem "warden"
-
-# Mission Control - Jobs needs an asset pipeline; the hosts run Sprockets (RailsAdmin).
-gem "sprockets-rails"
+# Host contracts the Dummy app stands in for (docs/BEHAVIOUR_INVENTORY.md, Optional integrations):
+# - Warden's middleware, as Devise sets it in every host (thecore_auth_commons): the jobs monitor's
+#   admin check reads the signed-in user from it; tests sign in with Warden::Test::Helpers#login_as.
+gem "warden", "~> 1.2"
+# - the host's asset pipeline, which Mission Control - Jobs needs (the hosts run Sprockets for RailsAdmin).
+gem "sprockets-rails", "~> 3.5"

@@ -50,6 +50,17 @@ class GemspecDependenciesTest < Minitest::Test
     refute_match(/\bSidekiq(::|\.)\w/, import.gsub(/"[^"]*"|#.*$/, ""), "no Sidekiq constant in code, only in strings and comments")
   end
 
+  # The ATOM CI line's Rails line (thecore ADR 0012) and the MIT licence every thecore_* ATOM
+  # declares (thecore ADR 0015, thecore_background_jobs#4).
+  def test_rails_8_1_only_and_the_mit_licence_with_its_file
+    rails = SPEC.runtime_dependencies.find { |d| d.name == "rails" }
+    assert rails.requirement.satisfied_by?(Gem::Version.new("8.1.0"))
+    refute rails.requirement.satisfied_by?(Gem::Version.new("8.0.4"))
+    refute rails.requirement.satisfied_by?(Gem::Version.new("8.2.0"))
+    assert_equal ["MIT"], SPEC.licenses
+    assert_includes SPEC.files, "LICENSE"
+  end
+
   def test_the_solid_queue_migration_and_worker_configuration_ship_with_the_gem
     assert_includes SPEC.files, "db/migrate/20261204000001_create_solid_queue_tables.rb"
     assert_includes SPEC.files, "config/solid_queue/queue.yml"

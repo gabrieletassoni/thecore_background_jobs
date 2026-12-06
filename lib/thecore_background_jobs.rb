@@ -1,6 +1,7 @@
 require "solid_queue"
 require "mission_control/jobs"
 require "thecore_settings"
+require "cancancan"
 require "thecore_background_jobs/job_failure_policy"
 require "thecore_background_jobs/job_failure"
 require "thecore_background_jobs/discarded_job_logger"
