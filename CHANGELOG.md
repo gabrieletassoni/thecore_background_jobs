@@ -1,5 +1,16 @@
 # Changelog
 
+## [3.4.0] - 2026-12-06
+
+### Changed
+- On the ATOM CI line `atom-ci/v3` (thecore_background_jobs#10, thecore ADR 0011-0016): lint (rubocop on the shared base, offences frozen in `.rubocop_todo.yml` on 2026-12-06), the Dummy app suite on PostgreSQL with a SimpleCov floor (`.coverage-floor.yml`), brakeman and bundler-audit, the gem SBOM (CycloneDX, attached to this GitHub release with its `.sha256`) and the licence report, at every push, at release and nightly. The suite needs no Redis: the first-boot Redis import is tested against a fake redis-client.
+- The gemspec declares `rails >= 8.1, < 8.2` and `cancancan` (which `config/initializers/abilities.rb` always needed; hosts already have it through thecore_backend_commons), and the gem requires it. The Gemfile holds only `gemspec` and the dev/test gems.
+- The jobs monitor's base controller calls `protect_from_forgery with: :exception` itself instead of relying on the host's `default_protect_from_forgery` (on in every release/3 host).
+
+### Added
+- The MIT licence: `LICENSE` and `spec.license = "MIT"` (thecore_background_jobs#4).
+- `docs/BEHAVIOUR_INVENTORY.md`, empty, with the classification of the optional integrations (thecore ADR 0014).
+
 ## [3.3.0] - 2026-12-05
 
 ### Fixed
