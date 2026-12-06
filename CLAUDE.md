@@ -33,8 +33,9 @@ https://github.com/gabrieletassoni/thecore/tree/release/3.
 | `config/initializers/after_initialize.rb` | Includes the concern into `ThecoreSettings::Setting`, then `Schedules.sync!` at boot (skipped while the tables don't exist), then `RedisImport.run!` unless `config.thecore_background_jobs.redis_import_at_boot` (engine default `true`) is `false` |
 | `config/routes.rb` | Mounts Mission Control – Jobs at `monitor_path` behind `AdminConstraint`; `/sidekiq(/*path)` → 301 to it (the only mention of Sidekiq allowed in shipped files) |
 | `lib/thecore_background_jobs/admin_constraint.rb` | `AdminConstraint.matches?(request)`: Warden's `:user` (Devise's scope) with `admin?`; otherwise the router answers 404 |
-| `app/controllers/thecore_background_jobs/monitor_controller.rb` | Mission Control's `base_controller_class`: 403 unless `AdminConstraint` matches, which is why its HTTP basic auth is off (set in the engine with `adapters = [:solid_queue]`) |
+| `app/controllers/thecore_background_jobs/monitor_controller.rb` | Mission Control's `base_controller_class`: explicit `protect_from_forgery`, 403 unless `AdminConstraint` matches, which is why its HTTP basic auth is off (set in the engine with `adapters = [:solid_queue]`) |
 | `docs/adr/0001-failed-jobs-recorded-not-retried.md` | Why the failure policy looks like this |
+| `docs/BEHAVIOUR_INVENTORY.md` | Behaviour inventory (thecore ADR 0013) and the Optional integrations classification (ADR 0014) |
 
 ## Conventions
 
@@ -57,7 +58,7 @@ https://github.com/gabrieletassoni/thecore/tree/release/3.
   only (no `Sidekiq` constant, no Sidekiq gem).
 - The jobs monitor's path comes from `ThecoreBackgroundJobs.monitor_path`, never a literal `/jobs`.
   Mission Control needs the host's asset pipeline (Sprockets) and importmap; the dummy app has both
-  (`sprockets-rails` in the Gemfile, `app/assets/config/manifest.js`) and runs `Warden::Manager`,
+  (`sprockets-rails` in the Gemfile as a host contract, `app/assets/config/manifest.js`) and runs `Warden::Manager`,
   so tests sign in with `Warden::Test::Helpers#login_as(user, scope: :user, store: false)`
   (`test/jobs_monitor_test.rb`).
 - Cron schedules live only in `ThecoreSettings` (`ns: "schedules"`, key `cron_for_<job_name>`, e.g.
@@ -99,40 +100,63 @@ THECORE_BG_JOBS_TEST_DB=thecore_background_jobs_test_<branch> bin/test test/work
   `application_probe_job.rb`, `app/mailers/probe_mailer.rb` and `ProbeRecord` are the jobs the tests
   run; `config/initializers/failure_probe.rb` writes every failure as a JSON line to
   `THECORE_BG_JOBS_FAILURE_LOG` in a worker the tests start.
-- `test/redis_import_test.rb` needs a real Redis: `THECORE_BG_JOBS_TEST_REDIS_URL` (default: the
-  devcontainer's `REDIS_URL` host with database 13, else `redis://localhost:6379/13`), flushed before
-  and after each test (`test/support/redis_test_helper.rb` writes payloads the way Sidekiq 7.3 does).
-  The test helper unsets `REDIS_URL` before booting, so the suite never imports from the development
-  Redis. The dummy app has an `integration_logs` table but no `IntegrationLog` model: the test that
-  needs one defines it.
+- `test/redis_import_test.rb` never reaches a real Redis (no Redis on the ATOM CI line,
+  thecore#43): in the test environment every `RedisClient` is a `FakeRedisClient`
+  (`test/support/fake_redis_client.rb`, installed by `test/dummy/config/initializers/fake_redis_client.rb`),
+  in the test process and in every dummy app a test boots. Its data lives in a per-test JSON file
+  (`FakeRedisClient.store`, `FAKE_REDIS_STORE` in a booted app: pass `fake_redis_env` to
+  `boot_app`), and it answers only the commands the importer sends, as Redis 7 does under RESP3: a
+  new command in `RedisImport` needs its fake first. `test/support/redis_test_helper.rb` writes
+  payloads the way Sidekiq 7.3 does. The test helper unsets `REDIS_URL` before booting. The dummy
+  app has an `integration_logs` table but no `IntegrationLog` model: the test that needs one defines it.
 - `test/concern_thecore_settings_test.rb` and `test/gemspec_dependencies_test.rb` are
   self-contained (`ruby -Itest <file>`) and also run inside `bin/test`.
-- CI (`.github/workflows/gempush.yml`) runs the suite on PostgreSQL 15 and Redis 7 before publishing.
+- The Gemfile holds only `gemspec` and the dev/test gems (`pg`, `minitest`, `minitest-reporters`,
+  and `warden` / `sprockets-rails`, the host contracts the Dummy app stands in for): every runtime
+  dependency, Rails included (`>= 8.1, < 8.2`), is in the gemspec, so a missing one fails the
+  suite. `Gemfile.lock` is never committed. Minitest only.
 
-## Release
+New behaviour starts as `confirmed` entries in `docs/BEHAVIOUR_INVENTORY.md` (thecore ADR 0013),
+with tests whose names start with the entry id, in the same commit as the code. No code for a gem
+outside the gemspec's dependency closure (thecore ADR 0014): see the inventory's Optional
+integrations table. The Jobs monitor seam's draft waits for confirmation on the branch
+`inventory/draft-jobs-monitor`.
 
-Bump `lib/thecore_background_jobs/version.rb` and push to `release/3`:
-`.github/workflows/gempush.yml` tags the version and publishes it to RubyGems.org. A push that
-doesn't change the version publishes nothing, and no other branch ever publishes. Then, in each host
-app, `bundle update thecore_background_jobs --conservative` and commit `Gemfile.lock` together with
-the moved submodule pointer.
+## CI and release
 
-## Security scanning
+`.github/workflows/gempush.yml` is only a thin caller of the ATOM CI line,
+`gabrieletassoni/thecore/.github/workflows/atom-ci.yml@atom-ci/v3` (thecore ADR 0011; the line's
+README on that branch is the reference). At every push and pull request, nightly (05:00
+Europe/Rome, `schedule:`) and at release, the line runs:
 
-Configured in the GitHub repository settings, not in files:
+- **lint**: rubocop and rubocop-rails at the versions pinned in the line's `ci/versions.yml`, on
+  `.rubocop.yml`, which inherits the line's `ci/rubocop.yml`. `.rubocop_todo.yml` freezes the
+  offences of 2026-12-06: new code may not add any, and nobody mass-autocorrects.
+- **test**: the suite above on PostgreSQL (no Redis), with SimpleCov line + branch coverage; it
+  fails below `.coverage-floor.yml`, which is raised by hand only (after each Behaviour inventory
+  seam lands).
+- **security**: brakeman (blocking) and bundler-audit (blocking at release and nightly). Accepted
+  findings go in `config/brakeman.ignore` (each with a note) or `.bundler-audit.yml` (each with an
+  expiry and a note); there are none today.
+- **sbom**: the gem SBOM (CycloneDX JSON 1.7) and its `.sha256`.
+- **licences**: the licence report on the SBOM, **report-only** until every runtime dependency
+  declares an allowed licence (thecore_settings#23 is the last one open); then set
+  `licence-gate: blocking` under `with:` in the caller. This gem declares MIT (`LICENSE`).
 
-- **CodeQL** default setup (Ruby, the Actions workflows, and JavaScript/TypeScript where the gem
-  ships any): on every push to `release/3`, on pull requests and weekly. Findings: Security → Code
-  scanning.
-- **Secret scanning with push protection**: a push containing a recognised secret is rejected. It
-  is the only check that blocks anything. If it fires on a real secret, remove it from the commit and
-  rotate the secret; never bypass it.
-- **Dependabot alerts and security updates**, but no `dependabot.yml`, so no routine version-bump
-  pull requests. This gem commits no `Gemfile.lock`, so Dependabot only sees the gemspec and the
-  workflow Actions: CVEs in the resolved Ruby dependencies are caught by `bundler-audit` in the host
-  apps' pipelines, whose `Gemfile.lock` resolves every ATOM.
-- Findings never block a release: GitHub notifies the owner. When one needs work, open a GitHub
-  issue (see Agent skills).
+Release: bump `lib/thecore_background_jobs/version.rb` (and `CHANGELOG.md`) and push to
+`release/3`. The line's publish job runs only on `release/3`, only when every job above is green
+and only for a version with no tag yet: it verifies the SBOM, pushes the gem to RubyGems.org,
+tags it and creates the GitHub release with the SBOM, its `.sha256` and the JUnit report attached.
+Then, in each host app, `bundle update thecore_background_jobs --conservative` and commit
+`Gemfile.lock` together with the moved submodule pointer.
+
+The nightly is watched by the Nightly watcher (thecore ADR 0018): a red nightly becomes a
+"Nightly red" issue here.
+
+Configured in the GitHub repository settings, not in files: **CodeQL** default setup (report-only,
+Security → Code scanning), **secret scanning with push protection** (a push containing a
+recognised secret is rejected: remove it and rotate it, never bypass), **Dependabot alerts** with
+no `dependabot.yml`. When a finding needs work, open a GitHub issue (see Agent skills).
 
 ## Agent skills
 
