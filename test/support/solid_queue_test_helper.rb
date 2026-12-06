@@ -65,10 +65,15 @@ module SolidQueueTestHelper
     output
   end
 
+  BOOT_APP_END = "-- end of the boot_app script --".freeze
+
   # Boots the dummy app in a fresh process with +env+ and runs +script+; returns [output, status].
+  # The output stops where the script ends: what at_exit hooks print after it (SimpleCov's report on
+  # the ATOM CI line, which reaches every process through RUBYOPT) is left out.
   def boot_app(script, env = {})
-    Open3.capture2e({ "RAILS_ENV" => "test" }.merge(KNOBS_UNSET, env), RbConfig.ruby, "-e",
-      "require './config/environment'\n#{script}", chdir: DUMMY_ROOT)
+    output, status = Open3.capture2e({ "RAILS_ENV" => "test" }.merge(KNOBS_UNSET, env), RbConfig.ruby, "-e",
+      "require './config/environment'\n#{script}\n$stdout.puts #{BOOT_APP_END.inspect}; $stdout.flush", chdir: DUMMY_ROOT)
+    [output.split(/^#{Regexp.escape(BOOT_APP_END)}\n/).first.to_s, status]
   end
 
   def lines_of(path) = File.exist?(path) ? File.readlines(path, chomp: true) : []
