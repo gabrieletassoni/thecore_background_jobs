@@ -1,13 +1,16 @@
 require "redis-client"
 require "securerandom"
+require_relative "fake_redis_client"
 
-# For the tests of the first-boot Redis import: a real Redis, on a database index of its own
-# (THECORE_BG_JOBS_TEST_REDIS_URL, default the devcontainer's Redis host or localhost, database 13),
-# flushed before and after each test. The payloads are written the way Sidekiq 7.3 writes them
+# For the tests of the first-boot Redis import, which never reach a real Redis (no Redis service on
+# the ATOM CI line, thecore#43): every RedisClient the dummy app builds in the test environment is a
+# FakeRedisClient (test/dummy/config/initializers/fake_redis_client.rb), whose data lives in a file
+# of the test's own, so a dummy app booted by the test (boot_app, FAKE_REDIS_STORE) reads and changes
+# the same data. The payloads are written the way Sidekiq 7.3 writes them
 # (Sidekiq::Client#atomic_push and the ActiveJob adapter's JobWrapper), so the importer is tested
 # against the layout it will find in the installations' Redis.
 module RedisTestHelper
-  def redis_url = ENV.fetch("THECORE_BG_JOBS_TEST_REDIS_URL")
+  def redis_url = "redis://sidekiq-redis.test:6379/13"
 
   def redis
     @redis ||= RedisClient.new(url: redis_url)
@@ -15,14 +18,18 @@ module RedisTestHelper
 
   def setup
     super
-    redis.call("FLUSHDB")
+    @fake_redis_store = Dir::Tmpname.create(["fake_redis", ".json"]) { nil }
+    FakeRedisClient.store = @fake_redis_store
   end
 
   def teardown
-    redis.call("FLUSHDB")
-    redis.close
+    FakeRedisClient.store = nil
+    FileUtils.rm_f(@fake_redis_store)
     super
   end
+
+  # The environment a dummy app booted by the test needs to see the same fake Redis.
+  def fake_redis_env = { "FAKE_REDIS_STORE" => @fake_redis_store }
 
   # An ActiveJob job as Sidekiq's ActiveJob adapter pushes it: on its queue's list, or, with +at+,
   # in the schedule sorted set scored by the epoch it runs at.

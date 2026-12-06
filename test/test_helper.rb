@@ -1,9 +1,8 @@
 # Configure Rails Environment
 ENV["RAILS_ENV"] = "test"
 # The first-boot Redis import (RedisImport) runs at boot whenever REDIS_URL is set, and the
-# devcontainer points it at the host's development Redis: the suite must never import (and delete)
-# those jobs. Tests that need Redis use THECORE_BG_JOBS_TEST_REDIS_URL (test/support/redis_test_helper.rb).
-ENV["THECORE_BG_JOBS_TEST_REDIS_URL"] ||= !ENV["REDIS_URL"].to_s.empty? ? "#{ENV["REDIS_URL"].sub(%r{/\d+\z}, "")}/13" : "redis://localhost:6379/13"
+# devcontainer points it at the host's development Redis: the suite never sees it. Its tests use a
+# fake redis-client instead (test/support/redis_test_helper.rb), never a real Redis.
 ENV.delete("REDIS_URL")
 
 require_relative "../test/dummy/config/environment"
