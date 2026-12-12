@@ -2,7 +2,7 @@
 
 - **ATOM**: thecore_background_jobs, release line 3 (3.4.0)
 - **Last full audit**: none
-- **Seams**: [Jobs monitor](#jobs-monitor) (confirmed, #11 #12) · [Queue names](#queue-names) (drafted) · Failure policy and hook (not drafted) · Schedules (not drafted) · Worker configuration and install generator (not drafted) · Redis import, first boot (not drafted) · Email setup (not drafted) · Abilities initializer (not drafted)
+- **Seams**: [Jobs monitor](#jobs-monitor) (confirmed, #11 #12) · [Queue names](#queue-names) (confirmed) · Failure policy and hook (not drafted) · Schedules (not drafted) · Worker configuration and install generator (not drafted) · Redis import, first boot (not drafted) · Email setup (not drafted) · Abilities initializer (not drafted)
 
 The functional description of this ATOM and its test backlog (thecore ADR 0013). Entries are
 drafted and confirmed seam by seam with the `behaviour-inventory` skill (thecore-skills plugin);
@@ -63,10 +63,10 @@ ACME's own jobs (`app/jobs`, 3 files).
 
 | id | risk | status | test |
 | --- | --- | --- | --- |
-| BGJ-011 | host contract | proposed | |
-| BGJ-012 | host contract | proposed | existing, not id-named: `test/worker_configuration_test.rb` |
-| BGJ-013 | host contract | proposed | existing, not id-named: `test/framework_job_queues_test.rb` |
-| BGJ-014 | host contract | proposed | |
+| BGJ-011 | host contract | confirmed | |
+| BGJ-012 | host contract | confirmed | existing, not id-named: `test/worker_configuration_test.rb` |
+| BGJ-013 | host contract | confirmed | existing, not id-named: `test/framework_job_queues_test.rb` |
+| BGJ-014 | host contract | confirmed | |
 
 **BGJ-011 A queue's name.** When `queue_name(purpose)` is called, then it answers
 `"<COMPOSE_PROJECT_NAME>_<purpose>"`, the variable read at that call (at each enqueue for a
