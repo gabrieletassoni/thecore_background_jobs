@@ -2,7 +2,7 @@
 
 - **ATOM**: thecore_background_jobs, release line 3 (3.4.0)
 - **Last full audit**: none
-- **Seams**: [Jobs monitor](#jobs-monitor) (confirmed, #11 #12) · Queue names (not drafted) · Failure policy and hook (not drafted) · Schedules (not drafted) · Worker configuration and install generator (not drafted) · Redis import, first boot (not drafted) · Email setup (not drafted) · Abilities initializer (not drafted)
+- **Seams**: [Jobs monitor](#jobs-monitor) (confirmed, #11 #12) · [Queue names](#queue-names) (drafted) · Failure policy and hook (not drafted) · Schedules (not drafted) · Worker configuration and install generator (not drafted) · Redis import, first boot (not drafted) · Email setup (not drafted) · Abilities initializer (not drafted)
 
 The functional description of this ATOM and its test backlog (thecore ADR 0013). Entries are
 drafted and confirmed seam by seam with the `behaviour-inventory` skill (thecore-skills plugin);
@@ -47,6 +47,46 @@ Mission Control – Jobs mounted at `ThecoreBackgroundJobs.monitor_path` for adm
 *Intended* (maintainer, 2026-12-12, [#12](https://github.com/gabrieletassoni/thecore_background_jobs/issues/12)): `warden` is declared in the gemspec (every host already has it through Devise); the behaviour stays as written.
 
 **BGJ-010 The host provides Mission Control's assets.** Given a host app, when an admin opens the monitor, then its pages need the host's Sprockets asset pipeline and importmap, as the Dummy app has them (`sprockets-rails`, `app/assets/config/manifest.js`). Not probed without them.
+
+## Queue names
+
+Which queue every job goes to. `ThecoreBackgroundJobs.queue_name(purpose)`, `queue_names` and
+`QUEUE_PURPOSES` (`lib/thecore_background_jobs.rb`); the framework jobs' queues and the default
+queue set at boot by `config/initializers/queues_config.rb`. The worker polls exactly
+`queue_names` (Worker configuration seam). Probed with plain Ruby for the names (2026-12-12); the
+framework queues come from `test/framework_job_queues_test.rb`, which boots the Dummy app per case.
+
+Callers: every job of the release/3 ATOMs and hosts declares `queue_as { ThecoreBackgroundJobs.queue_name(:default) }`:
+thecore_auth_commons (`BackgroundLdapImportJob`), thecore_backend_commons, thecore-spot-items-importer,
+thecore_print_commons, zpl_management, thecore-tracker-tracks, mydeli_models (2), mytask, and MyTask
+IMAS's own jobs (`app/jobs`, 3 files).
+
+| id | risk | status | test |
+| --- | --- | --- | --- |
+| BGJ-011 | host contract | proposed | |
+| BGJ-012 | host contract | proposed | existing, not id-named: `test/worker_configuration_test.rb` |
+| BGJ-013 | host contract | proposed | existing, not id-named: `test/framework_job_queues_test.rb` |
+| BGJ-014 | host contract | proposed | |
+
+**BGJ-011 A queue's name.** When `queue_name(purpose)` is called, then it answers
+`"<COMPOSE_PROJECT_NAME>_<purpose>"`, the variable read at that call (at each enqueue for a
+`queue_as` block): `imas` → `imas_default`, case and dashes kept (`IMAS` → `IMAS_default`,
+`my-app` → `my-app_default`); unset, `""` or only spaces → `notset_default`.
+
+**BGJ-012 The installation's queues.** When `queue_names` is called, then it answers the six purposes in
+this order: `default`, `mailers`, `storage_analysis`, `storage_purge`, `mailbox_incinerate`,
+`mailbox_routing`, each as `queue_name(purpose)` (`notset_default`, `notset_mailers`, … when unset).
+
+**BGJ-013 Framework jobs are on polled queues.** Given the app booted with a `COMPOSE_PROJECT_NAME`, then
+Active Storage's analyze, transform and preview-image jobs go to `<p>_storage_analysis`, purge to
+`<p>_storage_purge`, mirror to `<p>_default`; Action Mailbox incineration to `<p>_mailbox_incinerate`,
+routing to `<p>_mailbox_routing`; `deliver_later` mails to `<p>_mailers`; and every job without its own
+`queue_as` (Turbo's broadcast jobs) to `<p>_default`: all in `queue_names`. These are fixed at boot.
+
+**BGJ-014 A job's queue is the host's duty.** Given a host or ATOM job, then it runs only if its queue is
+one of `queue_names`: a job declaring another queue (`queue_as :default`, the literal `default`) is
+stored and never picked up by the worker. Jobs declare `queue_as { ThecoreBackgroundJobs.queue_name(:default) }`
+(block form: chosen at each enqueue).
 
 ## Optional integrations
 
