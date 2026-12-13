@@ -37,7 +37,7 @@ class RedisImportTest < ActiveSupport::TestCase
 
   def task_keys = SolidQueue::RecurringTask.dynamic.order(:key).pluck(:key)
 
-  test "2 queued and 1 scheduled job of this installation run on Solid Queue at their times, another installation's stays in Redis" do
+  test "BGJ-031 2 queued and 1 scheduled job of this installation run on Solid Queue at their times, another installation's stays in Redis" do
     path = tmp_path("runs.log")
     record = ProbeRecord.create!(name: "subject")
     push_active_job(ProbeJob.new(path, record))
@@ -62,7 +62,7 @@ class RedisImportTest < ActiveSupport::TestCase
     assert_operator Time.current, :>=, at
   end
 
-  test "running the import twice enqueues nothing twice, even when Redis still holds an imported payload" do
+  test "BGJ-032 running the import twice enqueues nothing twice, even when Redis still holds an imported payload" do
     path = tmp_path("runs.log")
     payload = push_active_job(ProbeJob.new(path))
     push_active_job(ProbeJob.new(path), at: 1.hour.from_now)
@@ -79,7 +79,7 @@ class RedisImportTest < ActiveSupport::TestCase
     assert_equal 0, queue_length(default_queue)
   end
 
-  test "the import runs once per installation: once done, a later run changes nothing" do
+  test "BGJ-032 the import runs once per installation: once done, a later run changes nothing" do
     import!
     assert RedisImport.done?
 
@@ -92,7 +92,7 @@ class RedisImportTest < ActiveSupport::TestCase
     assert_nil cron_setting("ProbeScheduledJob")
   end
 
-  test "no REDIS_URL: nothing happens" do
+  test "BGJ-032 no REDIS_URL: nothing happens" do
     ThecoreSettings::Setting.create!(ns: "schedules", key: Schedules.setting_key("ProbeJob"), raw: IMPORT_CRON)
 
     assert_nil RedisImport.run!(redis_url: nil)
@@ -103,7 +103,7 @@ class RedisImportTest < ActiveSupport::TestCase
     assert_equal 0, SolidQueue::Job.count
   end
 
-  test "schedules hash without a job that has a Setting: the Setting is blanked and the job has no recurring task" do
+  test "BGJ-033 schedules hash without a job that has a Setting: the Setting is blanked and the job has no recurring task" do
     # ACME: ExportTasksJob has its Setting, but isn't in sidekiq-scheduler's schedules.
     ThecoreSettings::Setting.create!(ns: "schedules", key: Schedules.setting_key("ProbeJob"), raw: "0 3 * * * *")
     ThecoreSettings::Setting.create!(ns: "schedules", key: Schedules.setting_key("ProbeScheduledJob"), raw: "0 0 * * * *")
@@ -119,7 +119,7 @@ class RedisImportTest < ActiveSupport::TestCase
     assert_equal "redis", summary[:schedules_source]
   end
 
-  test "a job switched off in sidekiq-scheduler's states is not scheduled" do
+  test "BGJ-033 a job switched off in sidekiq-scheduler's states is not scheduled" do
     redis_schedule("ProbeScheduledJob", "cron" => IMPORT_CRON, "class" => "ProbeScheduledJob")
     redis.call("HSET", "sidekiq-scheduler:states", "ProbeScheduledJob", JSON.generate("enabled" => false))
 
@@ -129,7 +129,7 @@ class RedisImportTest < ActiveSupport::TestCase
     assert_empty task_keys
   end
 
-  test "a native worker's schedule in Redis becomes its ActiveJob job's Setting" do
+  test "BGJ-033 a native worker's schedule in Redis becomes its ActiveJob job's Setting" do
     redis_schedule("ImportItemCodesFromXlsWorker", "cron" => IMPORT_CRON, "class" => "ImportItemCodesFromXlsWorker")
     redis_schedule("Print labels", "cron" => "0 0 7 * * *", "class" => "PrintWorker")
 
@@ -141,7 +141,7 @@ class RedisImportTest < ActiveSupport::TestCase
     assert_equal({ "ImportItemCodesFromXlsJob" => IMPORT_CRON, "PrintJob" => "0 0 7 * * *" }, summary[:schedules])
   end
 
-  test "a native worker switched off in sidekiq-scheduler's states stays off under its ActiveJob job" do
+  test "BGJ-033 a native worker switched off in sidekiq-scheduler's states stays off under its ActiveJob job" do
     redis_schedule("ImportItemCodesFromXlsWorker", "cron" => IMPORT_CRON, "class" => "ImportItemCodesFromXlsWorker")
     redis.call("HSET", "sidekiq-scheduler:states", "ImportItemCodesFromXlsWorker", JSON.generate("enabled" => false))
     ThecoreSettings::Setting.create!(ns: "schedules", key: "cron_for_import_item_codes_from_xls_job", raw: "0 3 * * * *")
@@ -152,7 +152,7 @@ class RedisImportTest < ActiveSupport::TestCase
     assert_equal({ "ImportItemCodesFromXlsJob" => "" }, summary[:schedules])
   end
 
-  test "a native worker's schedule in the host's sidekiq.yml becomes its ActiveJob job's Setting" do
+  test "BGJ-033 a native worker's schedule in the host's sidekiq.yml becomes its ActiveJob job's Setting" do
     yml = tmp_path("sidekiq.yml")
     File.write(yml, <<~YAML)
       :scheduler:
@@ -171,7 +171,7 @@ class RedisImportTest < ActiveSupport::TestCase
     assert_equal "sidekiq.yml", summary[:schedules_source]
   end
 
-  test "no schedules in Redis: the host's sidekiq.yml schedule is the effective one" do
+  test "BGJ-033 no schedules in Redis: the host's sidekiq.yml schedule is the effective one" do
     yml = tmp_path("sidekiq.yml")
     File.write(yml, <<~YAML)
       :queues:
@@ -194,7 +194,7 @@ class RedisImportTest < ActiveSupport::TestCase
     assert_equal "sidekiq.yml", summary[:schedules_source]
   end
 
-  test "no schedules in Redis nor a sidekiq.yml: the Settings are left alone" do
+  test "BGJ-033 no schedules in Redis nor a sidekiq.yml: the Settings are left alone" do
     ThecoreSettings::Setting.create!(ns: "schedules", key: Schedules.setting_key("ProbeJob"), raw: "0 3 * * * *")
 
     summary = import!
@@ -203,7 +203,7 @@ class RedisImportTest < ActiveSupport::TestCase
     assert_nil summary[:schedules_source]
   end
 
-  test "retry, dead and failed are skipped and logged, and stay in Redis" do
+  test "BGJ-031 retry, dead and failed are skipped and logged, and stay in Redis" do
     redis.call("ZADD", "retry", "1", JSON.generate("class" => "X"))
     redis.call("ZADD", "dead", "1", JSON.generate("class" => "Y"))
     redis.call("ZADD", "dead", "2", JSON.generate("class" => "Z"))
@@ -216,7 +216,7 @@ class RedisImportTest < ActiveSupport::TestCase
     assert_equal 0, SolidQueue::Job.count
   end
 
-  test "a native worker's payload becomes its ActiveJob job, or stays in Redis when that job isn't installed" do
+  test "BGJ-031 a native worker's payload becomes its ActiveJob job, or stays in Redis when that job isn't installed" do
     Object.const_set(:PrintJob, Class.new(ActiveJob::Base) {
       queue_as { ThecoreBackgroundJobs.queue_name(:default) }
       def perform(ip, port, text) = nil
@@ -237,7 +237,7 @@ class RedisImportTest < ActiveSupport::TestCase
     Object.send(:remove_const, :PrintJob) if Object.const_defined?(:PrintJob, false)
   end
 
-  test "a payload whose job class no longer exists stays in Redis" do
+  test "BGJ-031 a payload whose job class no longer exists stays in Redis" do
     payload = push_active_job(ProbeJob.new(tmp_path("runs.log")))
     redis.call("DEL", "queue:#{default_queue}")
     gone = payload.merge("wrapped" => "GoneJob", "args" => [payload["args"][0].merge("job_class" => "GoneJob")])
@@ -251,19 +251,19 @@ class RedisImportTest < ActiveSupport::TestCase
     assert RedisImport.done?, "logged and done: the payload stays for an operator to inspect"
   end
 
-  test "the suite never reaches a real Redis: every RedisClient of the test environment is the fake" do
+  test "BGJ-035 the suite never reaches a real Redis: every RedisClient of the test environment is the fake" do
     assert_instance_of FakeRedisClient, RedisClient.new(url: "redis://localhost:6379/0")
     output, status = boot_app("puts RedisClient.new(url: 'redis://localhost:6379/0').class")
     assert status.success?, output
     assert_equal "FakeRedisClient", output.lines.last.strip
   end
 
-  test "Redis unreachable: logged, not done, retried at the next boot" do
+  test "BGJ-032 Redis unreachable: logged, not done, retried at the next boot" do
     assert_nil RedisImport.run!(redis_url: FakeRedisClient::UNREACHABLE_URL)
     assert_not RedisImport.done?
   end
 
-  test "the summary is an IntegrationLog info entry when the host has IntegrationLog" do
+  test "BGJ-034 the summary is an IntegrationLog info entry when the host has IntegrationLog" do
     Object.const_set(:IntegrationLog, Class.new(ApplicationRecord) { self.table_name = "integration_logs" })
     IntegrationLog.delete_all
     push_active_job(ProbeJob.new(tmp_path("runs.log")))
@@ -281,7 +281,7 @@ class RedisImportTest < ActiveSupport::TestCase
     Object.send(:remove_const, :IntegrationLog) if Object.const_defined?(:IntegrationLog, false)
   end
 
-  test "without IntegrationLog the summary goes to the Rails log only" do
+  test "BGJ-034 without IntegrationLog the summary goes to the Rails log only" do
     assert_not defined?(::IntegrationLog)
     output = StringIO.new
     previous = Rails.logger
@@ -296,7 +296,7 @@ class RedisImportTest < ActiveSupport::TestCase
   end
 
   # The dummy leaves redis_import_at_boot at the gem's default here: on.
-  test "the first boot with REDIS_URL set imports" do
+  test "BGJ-032 the first boot with REDIS_URL set imports" do
     push_active_job(ProbeJob.new(tmp_path("runs.log")))
 
     output, status = boot_app("puts ThecoreBackgroundJobs::RedisImport.done?", "REDIS_URL" => redis_url, **fake_redis_env)
@@ -307,7 +307,7 @@ class RedisImportTest < ActiveSupport::TestCase
     assert_equal 0, queue_length(default_queue)
   end
 
-  test "with redis_import_at_boot off (a host's test environment) the boot imports nothing, an explicit run still does" do
+  test "BGJ-035 with redis_import_at_boot off (a host's test environment) the boot imports nothing, an explicit run still does" do
     push_active_job(ProbeJob.new(tmp_path("runs.log")))
 
     output, status = boot_app(<<~RUBY, "REDIS_URL" => redis_url, "DUMMY_REDIS_IMPORT_AT_BOOT" => "false", **fake_redis_env)

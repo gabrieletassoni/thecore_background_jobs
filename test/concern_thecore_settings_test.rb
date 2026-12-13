@@ -42,27 +42,28 @@ class ConcernThecoreSettingsTest < Minitest::Test
     ThecoreBackgroundJobs::Schedules.define_singleton_method(:sync!, @original)
   end
 
-  # A callback is lifecycle, not API: model_driven_api's a[methods] must never reach it (private ticket 6314).
+  # Test names start with the inventory id (thecore ADR 0013). A callback is lifecycle, not API:
+  # model_driven_api's a[methods] must never reach it (private ticket 6314).
   def test_reload_schedules_is_private
     assert FakeSetting.private_method_defined?(:reload_schedules)
     refute FakeSetting.public_method_defined?(:reload_schedules)
   end
 
-  def test_it_runs_after_every_commit
+  def test_BGJ_022_it_runs_after_every_commit # rubocop:disable Naming/MethodName
     assert_equal [[:reload_schedules, {}]], FakeSetting.after_commit_callbacks
   end
 
-  def test_committing_a_cron_for_setting_syncs_the_schedules
+  def test_BGJ_022_committing_a_cron_for_setting_syncs_the_schedules # rubocop:disable Naming/MethodName
     FakeSetting.new("schedules", "cron_for_import_all_job").commit
     assert_equal 1, @syncs
   end
 
-  def test_renaming_a_cron_for_setting_away_syncs_too
+  def test_BGJ_022_renaming_a_cron_for_setting_away_syncs_too # rubocop:disable Naming/MethodName
     FakeSetting.new("schedules", "import_all", was: %w[schedules cron_for_import_all_job]).commit
     assert_equal 1, @syncs
   end
 
-  def test_other_settings_do_not
+  def test_BGJ_022_other_settings_do_not # rubocop:disable Naming/MethodName
     FakeSetting.new("smtp", "cron_for_x").commit
     FakeSetting.new("schedules", "long_term_stocks_days").commit
     assert_equal 0, @syncs

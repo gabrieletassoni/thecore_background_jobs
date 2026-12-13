@@ -4,13 +4,13 @@ require "test_helper"
 class WorkerConfigurationTest < ActiveSupport::TestCase
   def processes = SolidQueue::Configuration.new.configured_processes
 
-  test "bin/jobs reads the gem's queue.yml and recurring.yml when the host has none" do
+  test "BGJ-026 bin/jobs reads the gem's queue.yml and recurring.yml when the host has none" do
     assert_equal File.join(ThecoreBackgroundJobs::Engine::GEM_ROOT, "config/solid_queue/queue.yml"), ENV["SOLID_QUEUE_CONFIG"]
     assert_equal File.join(ThecoreBackgroundJobs::Engine::GEM_ROOT, "config/solid_queue/recurring.yml"), ENV["SOLID_QUEUE_RECURRING_SCHEDULE"]
     assert SolidQueue::Configuration.new.valid?
   end
 
-  test "one worker polls this installation's queues by name every second; one dispatcher and one scheduler" do
+  test "BGJ-027 one worker polls this installation's queues by name every second; one dispatcher and one scheduler" do
     by_kind = processes.group_by(&:kind)
     assert_equal [:dispatcher, :scheduler, :worker], by_kind.keys.sort
 
@@ -21,7 +21,7 @@ class WorkerConfigurationTest < ActiveSupport::TestCase
     assert by_kind[:scheduler].sole.attributes[:dynamic_tasks_enabled]
   end
 
-  test "the queues are <COMPOSE_PROJECT_NAME>_<purpose>, the same the app enqueues mail and storage jobs on" do
+  test "BGJ-012 the queues are <COMPOSE_PROJECT_NAME>_<purpose>, the same the app enqueues mail and storage jobs on" do
     prefix = ENV["COMPOSE_PROJECT_NAME"].presence || "notset"
     assert_equal %w[default mailers storage_analysis storage_purge mailbox_incinerate mailbox_routing].map { |p| "#{prefix}_#{p}" },
       ThecoreBackgroundJobs.queue_names

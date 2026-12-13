@@ -19,7 +19,7 @@ class JobFailureHookTest < ActiveSupport::TestCase
 
   def executions = File.exist?(@path) ? File.readlines(@path).size : 0
 
-  test "a failing job straight from ActiveJob::Base is reported once, without arguments, and re-raised" do
+  test "BGJ-017 a failing job straight from ActiveJob::Base is reported once, without arguments, and re-raised" do
     record = ProbeRecord.create!(name: "subject")
     job = ProbeJob.new(@path, record, fail: true)
 
@@ -37,12 +37,12 @@ class JobFailureHookTest < ActiveSupport::TestCase
     assert_not_includes failure.to_h.except(:error).inspect, @path, "the arguments must never reach the handlers"
   end
 
-  test "a failing ApplicationJob is reported the same way" do
+  test "BGJ-017 a failing ApplicationJob is reported the same way" do
     assert_raises(RuntimeError) { ApplicationProbeJob.perform_now(@path) }
     assert_equal ["ApplicationProbeJob"], @reported.map(&:job_name)
   end
 
-  test "a failing deliver_later mail is reported as Mailer#action, without its arguments" do
+  test "BGJ-017 a failing deliver_later mail is reported as Mailer#action, without its arguments" do
     ProbeMailer.failing_email(@path, "SECRET-PDF-PAYLOAD").deliver_later
 
     assert_raises(Net::SMTPFatalError) { perform_enqueued_jobs }
@@ -55,7 +55,7 @@ class JobFailureHookTest < ActiveSupport::TestCase
     assert_not_includes failure.to_h.except(:error).inspect, "SECRET-PDF-PAYLOAD"
   end
 
-  test "nothing is retried by default: a failed job runs once and nothing is enqueued again" do
+  test "BGJ-015 nothing is retried by default: a failed job runs once and nothing is enqueued again" do
     ProbeJob.perform_later(@path, fail: true)
 
     assert_raises(RuntimeError) { perform_enqueued_jobs }
@@ -65,7 +65,7 @@ class JobFailureHookTest < ActiveSupport::TestCase
     assert_equal 1, @reported.size
   end
 
-  test "a job whose record was deleted after enqueue (DeserializationError) is reported with its GlobalID" do
+  test "BGJ-017 a job whose record was deleted after enqueue (DeserializationError) is reported with its GlobalID" do
     record = ProbeRecord.create!(name: "gone")
     ProbeJob.perform_later(@path, record)
     gid = record.to_global_id.to_s
@@ -78,12 +78,12 @@ class JobFailureHookTest < ActiveSupport::TestCase
     assert_equal [gid], @reported.first.global_ids
   end
 
-  test "a successful job reports nothing" do
+  test "BGJ-017 a successful job reports nothing" do
     ProbeJob.perform_now(@path)
     assert_empty @reported
   end
 
-  test "a handler that raises is logged and skipped: the other handlers run and the job's own error is raised" do
+  test "BGJ-018 a handler that raises is logged and skipped: the other handlers run and the job's own error is raised" do
     broken = ThecoreBackgroundJobs.on_job_failure { |_| raise "handler broke" }
     ThecoreBackgroundJobs.on_job_failure(ThecoreBackgroundJobs.job_failure_handlers.delete(@handler) && @handler)
 
@@ -94,7 +94,7 @@ class JobFailureHookTest < ActiveSupport::TestCase
     ThecoreBackgroundJobs.remove_job_failure_handler(broken)
   end
 
-  test "registering the same handler twice calls it once; anything not callable is refused" do
+  test "BGJ-018 registering the same handler twice calls it once; anything not callable is refused" do
     ThecoreBackgroundJobs.on_job_failure(@handler)
     assert_raises(RuntimeError) { ProbeJob.perform_now(@path, fail: true) }
     assert_equal 1, @reported.size
@@ -102,7 +102,7 @@ class JobFailureHookTest < ActiveSupport::TestCase
     assert_raises(ArgumentError) { ThecoreBackgroundJobs.on_job_failure(Object.new) }
   end
 
-  test "every app logs each failure through DiscardedJobLogger, never the arguments" do
+  test "BGJ-019 every app logs each failure through DiscardedJobLogger, never the arguments" do
     assert_includes ThecoreBackgroundJobs.job_failure_handlers, ThecoreBackgroundJobs::DiscardedJobLogger
 
     log = StringIO.new
@@ -115,5 +115,16 @@ class JobFailureHookTest < ActiveSupport::TestCase
     assert_not_includes log.string, "SECRET-PDF-PAYLOAD"
   ensure
     Rails.logger = previous
+  end
+
+  test "BGJ-018 a removed handler is no longer called" do
+    other = []
+    handler = ThecoreBackgroundJobs.on_job_failure { |failure| other << failure }
+    ThecoreBackgroundJobs.remove_job_failure_handler(handler)
+
+    assert_raises(RuntimeError) { ProbeJob.perform_now(@path, fail: true) }
+
+    assert_empty other
+    assert_equal 1, @reported.size
   end
 end

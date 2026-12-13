@@ -42,7 +42,7 @@ class FrameworkJobQueuesTest < ActiveSupport::TestCase
   end
 
   { "x" => "x", nil => "notset" }.each do |project, prefix|
-    test "framework jobs are on polled queues with COMPOSE_PROJECT_NAME=#{project.inspect}" do
+    test "BGJ-013 framework jobs are on polled queues with COMPOSE_PROJECT_NAME=#{project.inspect}" do
       queues = queues_at_boot("COMPOSE_PROJECT_NAME" => project)
       polled = queues.fetch("polled").split(",")
       EXPECTED.each do |job, purpose|
@@ -52,7 +52,7 @@ class FrameworkJobQueuesTest < ActiveSupport::TestCase
     end
   end
 
-  test "a job without its own queue goes to the installation's _default queue" do
+  test "BGJ-013 a job without its own queue goes to the installation's _default queue" do
     output, status = boot_app("puts Class.new(ActiveJob::Base).new.queue_name", "COMPOSE_PROJECT_NAME" => "x")
     assert status.success?, output
     assert_equal "x_default", output.lines(chomp: true).last

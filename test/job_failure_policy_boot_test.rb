@@ -33,20 +33,20 @@ class JobFailurePolicyBootTest < ActiveSupport::TestCase
   end
 
 
-  test "by default a failing job runs once and is reported once" do
+  test "BGJ-015 by default a failing job runs once and is reported once" do
     assert_equal [1, 1], run_failing_job
   end
 
-  test "THECORE_JOB_RETRIES=2 retries a failing job twice, and reports it once, after the last attempt" do
+  test "BGJ-015 THECORE_JOB_RETRIES=2 retries a failing job twice, and reports it once, after the last attempt" do
     assert_equal [3, 1], run_failing_job("THECORE_JOB_RETRIES" => "2")
   end
 
-  test "blank or 0 THECORE_JOB_RETRIES keeps retries off" do
+  test "BGJ-015 blank or 0 THECORE_JOB_RETRIES keeps retries off" do
     assert_equal [1, 1], run_failing_job("THECORE_JOB_RETRIES" => "0")
     assert_equal [1, 1], run_failing_job("THECORE_JOB_RETRIES" => " ")
   end
 
-  test "valid values are read with surrounding blanks" do
+  test "BGJ-015 BGJ-016 valid values are read with surrounding blanks" do
     output, status = boot_app(<<~'RUBY', "THECORE_JOB_RETRIES" => " 3 ", "THECORE_FAILED_JOBS_KEPT" => "5")
       puts "retries=#{ThecoreBackgroundJobs::JobFailurePolicy.retries} kept=#{ThecoreBackgroundJobs::JobFailurePolicy.failed_jobs_kept}"
     RUBY
@@ -55,7 +55,7 @@ class JobFailurePolicyBootTest < ActiveSupport::TestCase
   end
 
   # A typo must never silently re-enable retries or keep every failed payload.
-  test "an invalid THECORE_JOB_RETRIES or THECORE_FAILED_JOBS_KEPT refuses to boot, naming the variable" do
+  test "BGJ-015 BGJ-016 an invalid retries or kept value refuses to boot, naming the variable" do
     [
       ["THECORE_JOB_RETRIES", "yes"], ["THECORE_JOB_RETRIES", "-1"], ["THECORE_JOB_RETRIES", "1.5"],
       ["THECORE_FAILED_JOBS_KEPT", "0"], ["THECORE_FAILED_JOBS_KEPT", "all"]
@@ -67,7 +67,7 @@ class JobFailurePolicyBootTest < ActiveSupport::TestCase
     end
   end
 
-  test "production runs on Solid Queue, keeping no finished job; this test environment stays on :test" do
+  test "BGJ-028 BGJ-016 production runs on Solid Queue keeping no finished job; test stays on :test" do
     output, status = boot_app(<<~'RUBY', "RAILS_ENV" => "production", "SECRET_KEY_BASE" => "x" * 64)
       puts "adapter=#{ActiveJob::Base.queue_adapter_name}"
       puts "preserve_finished_jobs=#{SolidQueue.preserve_finished_jobs}"
