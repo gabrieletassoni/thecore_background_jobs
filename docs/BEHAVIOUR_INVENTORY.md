@@ -1,6 +1,6 @@
 # Behaviour inventory: thecore_background_jobs
 
-- **ATOM**: thecore_background_jobs, release line 3 (3.4.0)
+- **ATOM**: thecore_background_jobs, release line 3 (3.5.0)
 - **Last full audit**: 2026-12-13 (3.4.0)
 - **Seams**: [Jobs monitor](#jobs-monitor) (confirmed, #11) · [Queue names](#queue-names) (confirmed) · [Failure policy and hook](#failure-policy-and-hook) (confirmed) · [Schedules](#schedules) (confirmed) · [Worker configuration and install generator](#worker-configuration-and-install-generator) (confirmed) · [Redis import, first boot](#redis-import-first-boot) (confirmed) · [Email setup](#email-setup) (removed, #15) · [Abilities initializer](#abilities-initializer) (removed, #16)
 
