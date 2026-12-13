@@ -32,7 +32,7 @@ https://github.com/gabrieletassoni/thecore/tree/release/3.
 | `config/initializers/concern_thecore_settings.rb` | `after_commit` on a `cron_for_*` Setting (or one renamed away from it) runs `Schedules.sync!` (the callback `reload_schedules` is private: never API, private ticket 6314) |
 | `config/initializers/after_initialize.rb` | Includes the concern into `ThecoreSettings::Setting`, then `Schedules.sync!` at boot (skipped while the tables don't exist), then `RedisImport.run!` unless `config.thecore_background_jobs.redis_import_at_boot` (engine default `true`) is `false` |
 | `config/routes.rb` | Mounts Mission Control – Jobs at `monitor_path` behind `AdminConstraint`; `/sidekiq(/*path)` → 301 to it (the only mention of Sidekiq allowed in shipped files) |
-| `lib/thecore_background_jobs/admin_constraint.rb` | `AdminConstraint.matches?(request)`: Warden's `:user` (Devise's scope) with `admin?`; otherwise the router answers 404 |
+| `lib/thecore_background_jobs/admin_constraint.rb` | `AdminConstraint.matches?(request)`: Warden's `:user` (Devise's scope) with `admin?`; otherwise the router answers 404. `warden` is a declared dependency (BGJ-009) |
 | `app/controllers/thecore_background_jobs/monitor_controller.rb` | Mission Control's `base_controller_class`: explicit `protect_from_forgery`, 403 unless `AdminConstraint` matches, which is why its HTTP basic auth is off (set in the engine with `adapters = [:solid_queue]`) |
 | `docs/adr/0001-failed-jobs-recorded-not-retried.md` | Why the failure policy looks like this |
 | `docs/BEHAVIOUR_INVENTORY.md` | Behaviour inventory (thecore ADR 0013) and the Optional integrations classification (ADR 0014) |

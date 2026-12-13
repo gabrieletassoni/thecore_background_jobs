@@ -35,7 +35,7 @@ Gem::Specification.new do |spec|
   spec.add_dependency "thecore_settings", "~> 3.1"
   # Read-only access to the old Sidekiq Redis by the first-boot import (RedisImport); MIT licence.
   spec.add_dependency "redis-client", "~> 0.23"
-  # config/initializers/abilities.rb defines Abilities::ThecoreBackgroundJobs on CanCan::Ability
-  # (hosts merge every Abilities class; thecore_backend_commons). MIT licence.
-  spec.add_dependency "cancancan", "~> 3.4"
+  # The jobs monitor's admin check (AdminConstraint) reads the signed-in user from Warden's
+  # middleware, which every host has through Devise (BGJ-009). MIT licence.
+  spec.add_dependency "warden", "~> 1.2"
 end

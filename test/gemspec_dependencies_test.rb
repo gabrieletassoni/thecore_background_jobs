@@ -66,4 +66,13 @@ class GemspecDependenciesTest < Minitest::Test
     assert_includes SPEC.files, "config/solid_queue/queue.yml"
     assert_includes SPEC.files, "config/solid_queue/recurring.yml"
   end
+
+  def test_BGJ_009_warden_which_admin_constraint_reads_is_a_runtime_dependency
+    assert_includes dependency_names, "warden"
+  end
+
+  def test_BGJ_037_no_cancan_abilities_ship
+    refute File.exist?(File.join(ROOT, "config/initializers/abilities.rb"))
+    refute_includes dependency_names, "cancancan"
+  end
 end
