@@ -67,27 +67,4 @@ module ThecoreBackgroundJobs
       Rails.logger.error("ThecoreBackgroundJobs failure handler #{handler} raised #{e.class}: #{e.message}")
     end
   end
-
-  def self.email_setup
-    # Fill variables with the correct values
-    domain = ThecoreSettings::Setting.where(ns: :smtp, key: :domain).first.raw
-    address = ThecoreSettings::Setting.where(ns: :smtp, key: :address).first.raw
-    port = ThecoreSettings::Setting.where(ns: :smtp, key: :port).first.raw.to_i
-    enable_starttls_auto = ThecoreSettings::Setting.where(ns: :smtp, key: :enable_starttls_auto).first.raw == "true"
-    user_name = ThecoreSettings::Setting.where(ns: :smtp, key: :user_name).first.raw
-    password = ThecoreSettings::Setting.where(ns: :smtp, key: :password).first.raw
-    authentication = ThecoreSettings::Setting.where(ns: :smtp, key: :authentication).first.raw
-
-    delivery_options = { 
-      domain: domain, 
-      address: address, 
-      port: port, 
-      enable_starttls_auto: enable_starttls_auto
-    }
-    # Other Options
-    delivery_options.merge!({user_name: user_name}) unless user_name.blank?
-    delivery_options.merge!({password: password}) unless password.blank?
-    delivery_options.merge!({authentication: authentication}) unless authentication.blank? || authentication == "none"
-    delivery_options
-  end
 end

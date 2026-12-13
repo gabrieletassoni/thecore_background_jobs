@@ -14,7 +14,7 @@ https://github.com/gabrieletassoni/thecore/tree/release/3.
 
 | File | Purpose |
 |---|---|
-| `lib/thecore_background_jobs.rb` | Requires everything below; queue names (`queue_name`, `queue_names`); the failure hook (`on_job_failure`, `remove_job_failure_handler`, `job_failure_handlers`, `record_job_failure`); `monitor_path` (the jobs monitor's path, `/jobs` under `RAILS_RELATIVE_URL_ROOT`: thecore_ui_rails_admin's `active_job_monitor` frames it); `email_setup` (SMTP options from `ThecoreSettings ns: :smtp`) |
+| `lib/thecore_background_jobs.rb` | Requires everything below; queue names (`queue_name`, `queue_names`); the failure hook (`on_job_failure`, `remove_job_failure_handler`, `job_failure_handlers`, `record_job_failure`); `monitor_path` (the jobs monitor's path, `/jobs` under `RAILS_RELATIVE_URL_ROOT`: thecore_ui_rails_admin's `active_job_monitor` frames it). No SMTP helper: mailers use thecore_backend_commons' `SmtpConfig` (`email_setup` removed in 3.5.0) |
 | `lib/thecore_background_jobs/engine.rb` | `preserve_finished_jobs = false`; points `SOLID_QUEUE_CONFIG`/`SOLID_QUEUE_RECURRING_SCHEDULE` at `config/solid_queue/` unless the host has its own; applies `JobFailurePolicy`, registers `DiscardedJobLogger` and `KilledJobs`; includes `FailedJobsPruning` in `SolidQueue::FailedExecution` |
 | `lib/thecore_background_jobs/job_failure_policy.rb` | `THECORE_JOB_RETRIES` / `THECORE_FAILED_JOBS_KEPT`: validated at boot (invalid = refuses to boot); prepends `FailureRecording` and adds the global `retry_on` to `ActiveJob::Base` |
 | `lib/thecore_background_jobs/failure_recording.rb` | Wraps `ActiveJob::Base#perform_now`: a final failure goes to the hook, then is re-raised |

@@ -2,7 +2,7 @@
 
 - **ATOM**: thecore_background_jobs, release line 3 (3.4.0)
 - **Last full audit**: 2026-12-13 (3.4.0)
-- **Seams**: [Jobs monitor](#jobs-monitor) (confirmed, #11) · [Queue names](#queue-names) (confirmed) · [Failure policy and hook](#failure-policy-and-hook) (confirmed) · [Schedules](#schedules) (confirmed) · [Worker configuration and install generator](#worker-configuration-and-install-generator) (confirmed) · [Redis import, first boot](#redis-import-first-boot) (confirmed) · [Email setup](#email-setup) (confirmed) · [Abilities initializer](#abilities-initializer) (removed, #16)
+- **Seams**: [Jobs monitor](#jobs-monitor) (confirmed, #11) · [Queue names](#queue-names) (confirmed) · [Failure policy and hook](#failure-policy-and-hook) (confirmed) · [Schedules](#schedules) (confirmed) · [Worker configuration and install generator](#worker-configuration-and-install-generator) (confirmed) · [Redis import, first boot](#redis-import-first-boot) (confirmed) · [Email setup](#email-setup) (removed, #15) · [Abilities initializer](#abilities-initializer) (removed, #16)
 
 The functional description of this ATOM and its test backlog (thecore ADR 0013). Entries are
 drafted and confirmed seam by seam with the `behaviour-inventory` skill (thecore-skills plugin);
@@ -258,20 +258,10 @@ nothing; an explicit `rails thecore_background_jobs:redis_import` still does.
 
 ## Email setup
 
-`ThecoreBackgroundJobs.email_setup` (`lib/thecore_background_jobs.rb`): SMTP delivery options from the
-`smtp` Settings. Read and probed by reading (2026-12-12). Callers: myshop_models' `EmployeeMailer`
-(`delivery_method_options: ThecoreBackgroundJobs.email_setup`) only; thecore_backend_commons has its own
-`SmtpConfig` for every other mailer.
-
-| id | risk | status | test |
-| --- | --- | --- | --- |
-| BGJ-036 | external integrations | disputed: [#15](https://github.com/gabrieletassoni/thecore_background_jobs/issues/15) | |
-
-**BGJ-036 SMTP options.** *Today*: Given the `smtp` Settings, when `email_setup` is called, then it answers
-`{domain:, address:, port: <integer>, enable_starttls_auto: (raw == "true")}` plus `user_name`, `password`
-when not blank and `authentication` when not blank nor `none`; a missing `smtp` row (no row for that key)
-raises `NoMethodError`.
-*Intended* (maintainer, 2026-12-13, [#15](https://github.com/gabrieletassoni/thecore_background_jobs/issues/15)): dropped; myshop_models' `EmployeeMailer` moves to thecore_backend_commons' `SmtpConfig` first (pair).
+Removed in 3.5.0 ([#15](https://github.com/gabrieletassoni/thecore_background_jobs/issues/15), maintainer's
+decision 2026-12-13): `ThecoreBackgroundJobs.email_setup` duplicated thecore_backend_commons'
+`SmtpConfig` and raised on a missing `smtp` key; its only caller, myshop_models' `EmployeeMailer`, uses
+`SmtpConfig` since myshop_models 3.9.0 (private ticket 7147). BGJ-036 is deleted and not reused.
 
 ## Abilities initializer
 

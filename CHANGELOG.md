@@ -7,6 +7,7 @@
 - `warden` is a declared runtime dependency: the jobs monitor's admin check reads it (#12, BGJ-009).
 
 ### Removed
+- `ThecoreBackgroundJobs.email_setup` (#15): use thecore_backend_commons' `SmtpConfig.delivery_options`. **myshop_models >= 3.9.0 is required** (its `EmployeeMailer` used it): MyShop hosts update both together.
 - `Abilities::ThecoreBackgroundJobs` (it added no rule) and the `cancancan` dependency (#16).
 
 ## [3.4.0] - 2026-12-06
