@@ -1,8 +1,8 @@
 # Behaviour inventory: thecore_background_jobs
 
 - **ATOM**: thecore_background_jobs, release line 3 (3.4.0)
-- **Last full audit**: none
-- **Seams**: [Jobs monitor](#jobs-monitor) (confirmed, #11 #12) · [Queue names](#queue-names) (confirmed) · [Failure policy and hook](#failure-policy-and-hook) (drafted) · [Schedules](#schedules) (drafted) · [Worker configuration and install generator](#worker-configuration-and-install-generator) (drafted) · [Redis import, first boot](#redis-import-first-boot) (drafted) · [Email setup](#email-setup) (drafted) · [Abilities initializer](#abilities-initializer) (drafted)
+- **Last full audit**: 2026-12-13 (3.4.0)
+- **Seams**: [Jobs monitor](#jobs-monitor) (confirmed, #11 #12) · [Queue names](#queue-names) (confirmed) · [Failure policy and hook](#failure-policy-and-hook) (confirmed) · [Schedules](#schedules) (confirmed) · [Worker configuration and install generator](#worker-configuration-and-install-generator) (confirmed) · [Redis import, first boot](#redis-import-first-boot) (confirmed) · [Email setup](#email-setup) (confirmed) · [Abilities initializer](#abilities-initializer) (confirmed)
 
 The functional description of this ATOM and its test backlog (thecore ADR 0013). Entries are
 drafted and confirmed seam by seam with the `behaviour-inventory` skill (thecore-skills plugin);
@@ -99,12 +99,12 @@ to `ActiveJob::Base`), `JobFailure`, `on_job_failure` / `remove_job_failure_hand
 
 | id | risk | status | test |
 | --- | --- | --- | --- |
-| BGJ-015 | host contract | proposed | existing, not id-named: `test/job_failure_policy_boot_test.rb` |
-| BGJ-016 | data integrity | proposed | existing, not id-named: `test/job_failure_policy_boot_test.rb`, `test/worker_test.rb` |
-| BGJ-017 | security | proposed | existing, not id-named: `test/job_failure_hook_test.rb` |
-| BGJ-018 | host contract | proposed | existing, not id-named: `test/job_failure_hook_test.rb` |
-| BGJ-019 | security | proposed | existing, not id-named: `test/job_failure_hook_test.rb` |
-| BGJ-020 | data integrity | proposed | existing, not id-named: `test/killed_jobs_test.rb` |
+| BGJ-015 | host contract | confirmed | existing, not id-named: `test/job_failure_policy_boot_test.rb` |
+| BGJ-016 | data integrity | confirmed | existing, not id-named: `test/job_failure_policy_boot_test.rb`, `test/worker_test.rb` |
+| BGJ-017 | security | confirmed | existing, not id-named: `test/job_failure_hook_test.rb` |
+| BGJ-018 | host contract | confirmed | existing, not id-named: `test/job_failure_hook_test.rb` |
+| BGJ-019 | security | confirmed | existing, not id-named: `test/job_failure_hook_test.rb` |
+| BGJ-020 | data integrity | confirmed | existing, not id-named: `test/killed_jobs_test.rb` |
 
 **BGJ-015 Retries.** Given `THECORE_JOB_RETRIES` unset, blank or `0`, when a job fails, then it runs once and
 is not retried; given `2`, it is retried twice (`retry_on StandardError, attempts: 3, wait:
@@ -148,15 +148,16 @@ Settings editor.
 
 | id | risk | status | test |
 | --- | --- | --- | --- |
-| BGJ-021 | host contract | proposed | existing, not id-named: `test/schedules_test.rb` |
-| BGJ-022 | host contract | proposed | existing, not id-named: `test/schedules_test.rb`, `test/schedules_worker_test.rb` |
-| BGJ-023 | data integrity | proposed | existing, not id-named: `test/schedules_test.rb` |
-| BGJ-024 | external integrations | proposed | existing, not id-named: `test/schedules_test.rb` |
-| BGJ-025 | host contract | proposed | existing, not id-named: `test/schedules_test.rb` |
+| BGJ-021 | host contract | disputed: [#14](https://github.com/gabrieletassoni/thecore_background_jobs/issues/14) | existing, not id-named: `test/schedules_test.rb` |
+| BGJ-022 | host contract | confirmed | existing, not id-named: `test/schedules_test.rb`, `test/schedules_worker_test.rb` |
+| BGJ-023 | data integrity | confirmed | existing, not id-named: `test/schedules_test.rb` |
+| BGJ-024 | external integrations | confirmed | existing, not id-named: `test/schedules_test.rb` |
+| BGJ-025 | host contract | confirmed | existing, not id-named: `test/schedules_test.rb` |
 
-**BGJ-021 Which Setting schedules which job.** Then the Setting `schedules.cron_for_<job_class.underscore>`
+**BGJ-021 Which Setting schedules which job.** *Today*: Then the Setting `schedules.cron_for_<job_class.underscore>`
 schedules that job (`ImportAllJob` ↔ `cron_for_import_all_job`); other keys of the `schedules` namespace
 are not schedules; the Setting's `enabled` column is ignored, only `raw` counts.
+*Intended* (maintainer, 2026-12-13, [#14](https://github.com/gabrieletassoni/thecore_background_jobs/issues/14)): `enabled: false` also switches the job off, like a blank cron.
 
 **BGJ-022 A schedule follows its Setting, without a restart.** Given a non-blank cron in a `cron_for_*`
 Setting, then the job has one dynamic recurring task keyed by its class name, on
@@ -188,11 +189,11 @@ initializer in `engine.rb`, `config/initializers/queue_adapter.rb`, the Solid Qu
 
 | id | risk | status | test |
 | --- | --- | --- | --- |
-| BGJ-026 | host contract | proposed | existing, not id-named: `test/worker_configuration_test.rb` |
-| BGJ-027 | host contract | proposed | existing, not id-named: `test/worker_configuration_test.rb` |
-| BGJ-028 | host contract | proposed | existing, not id-named: `test/job_failure_policy_boot_test.rb` |
-| BGJ-029 | host contract | proposed | existing, not id-named: `test/generators/install_generator_test.rb` |
-| BGJ-030 | data integrity | proposed | existing, not id-named: `test/worker_test.rb` |
+| BGJ-026 | host contract | confirmed | existing, not id-named: `test/worker_configuration_test.rb` |
+| BGJ-027 | host contract | confirmed | existing, not id-named: `test/worker_configuration_test.rb` |
+| BGJ-028 | host contract | confirmed | existing, not id-named: `test/job_failure_policy_boot_test.rb` |
+| BGJ-029 | host contract | confirmed | existing, not id-named: `test/generators/install_generator_test.rb` |
+| BGJ-030 | data integrity | confirmed | existing, not id-named: `test/worker_test.rb` |
 
 **BGJ-026 Which worker configuration.** Given no `SOLID_QUEUE_CONFIG` / `SOLID_QUEUE_RECURRING_SCHEDULE`
 and no host `config/queue.yml` / `config/recurring.yml`, then those variables point at the gem's files;
@@ -218,15 +219,15 @@ runs it and the finished job is deleted.
 The one-time move from Sidekiq's Redis to Solid Queue (thecore ADR 0017). `RedisImport.run!`
 (`lib/thecore_background_jobs/redis_import.rb`), at boot unless `redis_import_at_boot` is false, and
 `rails thecore_background_jobs:redis_import` (forces a rerun). Temporary: removed with BGJ-008 once every
-installation has run it. Read from the code and `test/redis_import_test.rb` (fake Redis).
+installation has run it (#11: every Labs backend done 2026-12-05; customer installations still to update). Read from the code and `test/redis_import_test.rb` (fake Redis).
 
 | id | risk | status | test |
 | --- | --- | --- | --- |
-| BGJ-031 | data integrity | proposed | existing, not id-named: `test/redis_import_test.rb` |
-| BGJ-032 | data integrity | proposed | existing, not id-named: `test/redis_import_test.rb` |
-| BGJ-033 | data integrity | proposed | existing, not id-named: `test/redis_import_test.rb` |
-| BGJ-034 | external integrations | proposed | existing, not id-named: `test/redis_import_test.rb` |
-| BGJ-035 | host contract | proposed | existing, not id-named: `test/redis_import_test.rb` |
+| BGJ-031 | data integrity | confirmed | existing, not id-named: `test/redis_import_test.rb` |
+| BGJ-032 | data integrity | confirmed | existing, not id-named: `test/redis_import_test.rb` |
+| BGJ-033 | data integrity | confirmed | existing, not id-named: `test/redis_import_test.rb` |
+| BGJ-034 | external integrations | confirmed | existing, not id-named: `test/redis_import_test.rb` |
+| BGJ-035 | host contract | confirmed | existing, not id-named: `test/redis_import_test.rb` |
 
 **BGJ-031 Pending and scheduled jobs move.** Given `REDIS_URL` and Sidekiq jobs in this installation's
 queues (`queue:<queue_names>`) and in `schedule`, when the import runs, then each becomes a Solid Queue
@@ -259,12 +260,13 @@ nothing; an explicit `rails thecore_background_jobs:redis_import` still does.
 
 | id | risk | status | test |
 | --- | --- | --- | --- |
-| BGJ-036 | external integrations | proposed | |
+| BGJ-036 | external integrations | disputed: [#15](https://github.com/gabrieletassoni/thecore_background_jobs/issues/15) | |
 
-**BGJ-036 SMTP options.** Given the `smtp` Settings, when `email_setup` is called, then it answers
+**BGJ-036 SMTP options.** *Today*: Given the `smtp` Settings, when `email_setup` is called, then it answers
 `{domain:, address:, port: <integer>, enable_starttls_auto: (raw == "true")}` plus `user_name`, `password`
 when not blank and `authentication` when not blank nor `none`; a missing `smtp` row (no row for that key)
 raises `NoMethodError`.
+*Intended* (maintainer, 2026-12-13, [#15](https://github.com/gabrieletassoni/thecore_background_jobs/issues/15)): dropped; mydeli_models' `EmployeeMailer` moves to thecore_backend_commons' `SmtpConfig` first (pair).
 
 ## Abilities initializer
 
@@ -273,16 +275,11 @@ by thecore_auth_commons (AUTH-032). Read.
 
 | id | risk | status | test |
 | --- | --- | --- | --- |
-| BGJ-037 | other | proposed | |
+| BGJ-037 | other | disputed: [#16](https://github.com/gabrieletassoni/thecore_background_jobs/issues/16) | |
 
-**BGJ-037 No rule.** When an Ability is built, then `Abilities::ThecoreBackgroundJobs` adds no rule for
+**BGJ-037 No rule.** *Today*: When an Ability is built, then `Abilities::ThecoreBackgroundJobs` adds no rule for
 anyone (its admin branch is empty); the monitor's access is BGJ-001/003, not CanCan.
-
-**Open questions (Schedules, Redis import, Email setup, Abilities initializer)**
-1. BGJ-021: the Setting's `enabled` column is ignored. (a) keep (only the cron counts; blank = off); (b) `enabled: false` also switches the job off.
-2. BGJ-031..035 / #11: when is the Redis import removed? (a) once every installation has the done marker (Labs checked by me, customer installations confirmed by you); (b) keep it through release/3.
-3. BGJ-036: `email_setup` duplicates thecore_backend_commons' `SmtpConfig` and raises on a missing key. (a) drop it; mydeli_models' `EmployeeMailer` moves to `SmtpConfig` (released as a pair); (b) keep it, robust to missing keys; (c) keep as is.
-4. BGJ-037: `Abilities::ThecoreBackgroundJobs` is empty. (a) delete it; (b) keep it as the place for future rules.
+*Intended* (maintainer, 2026-12-13, [#16](https://github.com/gabrieletassoni/thecore_background_jobs/issues/16)): deleted (dead code).
 
 ## Optional integrations
 
