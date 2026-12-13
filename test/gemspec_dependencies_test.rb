@@ -67,11 +67,12 @@ class GemspecDependenciesTest < Minitest::Test
     assert_includes SPEC.files, "config/solid_queue/recurring.yml"
   end
 
-  def test_BGJ_009_warden_which_admin_constraint_reads_is_a_runtime_dependency
+  # Test names start with the inventory id (thecore ADR 0013), upper case included.
+  def test_BGJ_009_warden_which_admin_constraint_reads_is_a_runtime_dependency # rubocop:disable Naming/MethodName
     assert_includes dependency_names, "warden"
   end
 
-  def test_BGJ_037_no_cancan_abilities_ship
+  def test_BGJ_037_no_cancan_abilities_ship # rubocop:disable Naming/MethodName
     refute File.exist?(File.join(ROOT, "config/initializers/abilities.rb"))
     refute_includes dependency_names, "cancancan"
   end

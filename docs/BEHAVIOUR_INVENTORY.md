@@ -152,16 +152,17 @@ Settings editor.
 
 | id | risk | status | test |
 | --- | --- | --- | --- |
-| BGJ-021 | host contract | disputed: [#14](https://github.com/gabrieletassoni/thecore_background_jobs/issues/14) | existing, not id-named: `test/schedules_test.rb` |
+| BGJ-021 | host contract | confirmed | `test/schedules_test.rb` |
 | BGJ-022 | host contract | confirmed | existing, not id-named: `test/schedules_test.rb`, `test/schedules_worker_test.rb` |
 | BGJ-023 | data integrity | confirmed | existing, not id-named: `test/schedules_test.rb` |
 | BGJ-024 | external integrations | confirmed | existing, not id-named: `test/schedules_test.rb` |
 | BGJ-025 | host contract | confirmed | existing, not id-named: `test/schedules_test.rb` |
 
-**BGJ-021 Which Setting schedules which job.** *Today*: Then the Setting `schedules.cron_for_<job_class.underscore>`
+**BGJ-021 Which Setting schedules which job.** Then the Setting `schedules.cron_for_<job_class.underscore>`
 schedules that job (`ImportAllJob` ↔ `cron_for_import_all_job`); other keys of the `schedules` namespace
-are not schedules; the Setting's `enabled` column is ignored, only `raw` counts.
-*Intended* (maintainer, 2026-12-13, [#14](https://github.com/gabrieletassoni/thecore_background_jobs/issues/14)): `enabled: false` also switches the job off, like a blank cron.
+are not schedules; a blank cron or `enabled: false` switches the job off, `enabled` back to true
+switches it on again. Fixed in 3.5.0 ([#14](https://github.com/gabrieletassoni/thecore_background_jobs/issues/14)):
+before it the `enabled` column was ignored.
 
 **BGJ-022 A schedule follows its Setting, without a restart.** Given a non-blank cron in a `cron_for_*`
 Setting, then the job has one dynamic recurring task keyed by its class name, on
