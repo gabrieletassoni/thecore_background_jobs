@@ -12,8 +12,5 @@ gem "minitest", "~> 5.25"
 gem "minitest-reporters", "~> 1.8"
 
 # Host contracts the Dummy app stands in for (docs/BEHAVIOUR_INVENTORY.md, Optional integrations):
-# - Warden's middleware, as Devise sets it in every host (thecore_auth_commons): the jobs monitor's
-#   admin check reads the signed-in user from it; tests sign in with Warden::Test::Helpers#login_as.
-gem "warden", "~> 1.2"
 # - the host's asset pipeline, which Mission Control - Jobs needs (the hosts run Sprockets for RailsAdmin).
 gem "sprockets-rails", "~> 3.5"

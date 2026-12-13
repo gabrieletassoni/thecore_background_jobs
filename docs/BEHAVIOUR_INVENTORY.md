@@ -2,7 +2,7 @@
 
 - **ATOM**: thecore_background_jobs, release line 3 (3.4.0)
 - **Last full audit**: 2026-12-13 (3.4.0)
-- **Seams**: [Jobs monitor](#jobs-monitor) (confirmed, #11 #12) · [Queue names](#queue-names) (confirmed) · [Failure policy and hook](#failure-policy-and-hook) (confirmed) · [Schedules](#schedules) (confirmed) · [Worker configuration and install generator](#worker-configuration-and-install-generator) (confirmed) · [Redis import, first boot](#redis-import-first-boot) (confirmed) · [Email setup](#email-setup) (confirmed) · [Abilities initializer](#abilities-initializer) (confirmed)
+- **Seams**: [Jobs monitor](#jobs-monitor) (confirmed, #11) · [Queue names](#queue-names) (confirmed) · [Failure policy and hook](#failure-policy-and-hook) (confirmed) · [Schedules](#schedules) (confirmed) · [Worker configuration and install generator](#worker-configuration-and-install-generator) (confirmed) · [Redis import, first boot](#redis-import-first-boot) (confirmed) · [Email setup](#email-setup) (confirmed) · [Abilities initializer](#abilities-initializer) (removed, #16)
 
 The functional description of this ATOM and its test backlog (thecore ADR 0013). Entries are
 drafted and confirmed seam by seam with the `behaviour-inventory` skill (thecore-skills plugin);
@@ -23,7 +23,7 @@ Mission Control – Jobs mounted at `ThecoreBackgroundJobs.monitor_path` for adm
 | BGJ-006 | data integrity | confirmed | existing, not id-named: `test/jobs_monitor_test.rb` |
 | BGJ-007 | host contract | confirmed | existing, not id-named: `test/jobs_monitor_test.rb` (unset only) |
 | BGJ-008 | host contract | disputed: [#11](https://github.com/gabrieletassoni/thecore_background_jobs/issues/11) | existing, not id-named: `test/jobs_monitor_test.rb` (GET only) |
-| BGJ-009 | host contract | disputed: [#12](https://github.com/gabrieletassoni/thecore_background_jobs/issues/12) | |
+| BGJ-009 | host contract | confirmed | `test/gemspec_dependencies_test.rb`, `test/jobs_monitor_test.rb` |
 | BGJ-010 | host contract | confirmed | |
 
 **BGJ-001 Who may open the monitor.** Given a request, when `AdminConstraint.matches?(request)` is called, then it returns `true` only when `request.env["warden"].authenticate(scope: :user)` returns a user whose `admin?` is truthy: `admin? == true` → `true`, `admin? == "yes"` → `true`, `admin? == false` → `false`, `admin? == nil` → `false`, a user without an `admin?` method → `false`, no signed-in user → `false`, no `warden` key in the env → `false`, an admin signed in only under the `:admin` scope → `false`. It always returns a boolean.
@@ -43,8 +43,12 @@ Mission Control – Jobs mounted at `ThecoreBackgroundJobs.monitor_path` for adm
 **BGJ-008 The old Sidekiq path redirects to the monitor.** *Today*: Given any visitor, when they request `/sidekiq`, `/sidekiq/`, `/sidekiq/retries`, `/sidekiq/recurring-jobs` or `/sidekiq?x=1` with `GET`, or `POST /sidekiq/queues`, then the answer is `301` to `http://www.example.com/jobs` (the monitor path, sub-path and query dropped). `/sidekiqfoo` answers `404`.
 *Intended* (maintainer, 2026-12-12, [#11](https://github.com/gabrieletassoni/thecore_background_jobs/issues/11)): kept until every installation has run the Redis import, then removed together with `RedisImport` (BGJ-008 deleted then).
 
-**BGJ-009 The host signs users in through Warden.** *Today*: Given a host app, when the monitor checks a request, then it needs Warden's middleware in the Rack env (as Devise sets it, thecore_auth_commons) with the users in the `:user` scope, each responding to `admin?`. Without Warden in the env nobody, admins included, opens the monitor (BGJ-001).
-*Intended* (maintainer, 2026-12-12, [#12](https://github.com/gabrieletassoni/thecore_background_jobs/issues/12)): `warden` is declared in the gemspec (every host already has it through Devise); the behaviour stays as written.
+**BGJ-009 The host signs users in through Warden.** Given a host app, when the monitor checks a request,
+then it reads Warden's middleware in the Rack env (as Devise sets it, thecore_auth_commons) with the users
+in the `:user` scope, each responding to `admin?`; `warden` is a declared runtime dependency. Without
+Warden in the env nobody, admins included, opens the monitor (BGJ-001). Fixed in 3.5.0
+([#12](https://github.com/gabrieletassoni/thecore_background_jobs/issues/12)): before it `warden` was only
+in the Dummy app's Gemfile.
 
 **BGJ-010 The host provides Mission Control's assets.** Given a host app, when an admin opens the monitor, then its pages need the host's Sprockets asset pipeline and importmap, as the Dummy app has them (`sprockets-rails`, `app/assets/config/manifest.js`). Not probed without them.
 
@@ -270,16 +274,9 @@ raises `NoMethodError`.
 
 ## Abilities initializer
 
-`Abilities::ThecoreBackgroundJobs` (`config/initializers/abilities.rb`), merged into every host's Ability
-by thecore_auth_commons (AUTH-032). Read.
-
-| id | risk | status | test |
-| --- | --- | --- | --- |
-| BGJ-037 | other | disputed: [#16](https://github.com/gabrieletassoni/thecore_background_jobs/issues/16) | |
-
-**BGJ-037 No rule.** *Today*: When an Ability is built, then `Abilities::ThecoreBackgroundJobs` adds no rule for
-anyone (its admin branch is empty); the monitor's access is BGJ-001/003, not CanCan.
-*Intended* (maintainer, 2026-12-13, [#16](https://github.com/gabrieletassoni/thecore_background_jobs/issues/16)): deleted (dead code).
+Removed in 3.5.0 ([#16](https://github.com/gabrieletassoni/thecore_background_jobs/issues/16), maintainer's
+decision 2026-12-13): `Abilities::ThecoreBackgroundJobs` added no rule for anyone, and `cancancan` left the
+gemspec with it. The monitor's access is BGJ-001/003. BGJ-037 is deleted and not reused.
 
 ## Optional integrations
 
@@ -291,10 +288,8 @@ standard adoption (thecore_background_jobs#10, 2026-12-06) per thecore ADR 0014.
 | `lib/thecore_background_jobs/redis_import.rb:207` `"IntegrationLog".safe_constantize` | Redis import, first boot | C | host contract (`severity`, `description`, `data`; mytask-imas): the Dummy app has the `integration_logs` table, the test defines the model; present and absent cases tested |
 | `lib/thecore_background_jobs/redis_import.rb:150` `active_job_class` (`safe_constantize` of a payload's job class and of `NATIVE_WORKERS`' `PrintJob`, `ImportItemCodesFromXlsJob`) | Redis import, first boot | C | host contract: the job classes the host loads (its own and its ATOMs', thecore_print_commons and thecore-spot-items-importer for the native workers, mapped by name); the Dummy app's `ProbeJob`, a test-defined `PrintJob`; present and absent cases tested. Goes away with `RedisImport` once every installation has run it |
 | `lib/thecore_background_jobs/schedules.rb:80` `class_name.safe_constantize` | Schedules | C | host contract: a `cron_for_*` Setting names a job class the host loads; the Dummy app's `ProbeScheduledJob`; missing class tested |
-| `lib/thecore_background_jobs/admin_constraint.rb:7` `request.env["warden"]&.authenticate`; `warden` only in the Gemfile | Jobs monitor | — | gemspec bug: `warden` to be declared in the gemspec ([#12](https://github.com/gabrieletassoni/thecore_background_jobs/issues/12), maintainer 2026-12-12) |
+| `lib/thecore_background_jobs/admin_constraint.rb:7` `request.env["warden"]&.authenticate` | Jobs monitor | — | inside the dependency closure since 3.5.0: `warden` is declared in the gemspec ([#12](https://github.com/gabrieletassoni/thecore_background_jobs/issues/12)) |
 | `lib/thecore_background_jobs/admin_constraint.rb:8` `user.respond_to?(:admin?)` | Jobs monitor | C | host contract (users in Warden's `:user` scope answer `admin?`): the tests' stub user |
 | Mission Control's assets: `sprockets-rails` only in the Gemfile | Jobs monitor | C | host contract (BGJ-010, maintainer 2026-12-12): every host has Sprockets and importmap through thecore_ui_rails_admin; the Dummy app has both |
 
-No dead branch (kind D) was found. `config/initializers/abilities.rb` names `CanCan::Ability`
-unguarded: `cancancan` moved from the Gemfile to the gemspec at the adoption (a missing runtime
-dependency is a gemspec bug).
+No dead branch (kind D) was found. `config/initializers/abilities.rb` and `cancancan` were removed in 3.5.0 (#16).

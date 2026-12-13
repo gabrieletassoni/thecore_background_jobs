@@ -1,5 +1,13 @@
 # Changelog
 
+## [Unreleased]
+
+### Changed
+- `warden` is a declared runtime dependency: the jobs monitor's admin check reads it (#12, BGJ-009).
+
+### Removed
+- `Abilities::ThecoreBackgroundJobs` (it added no rule) and the `cancancan` dependency (#16).
+
 ## [3.4.0] - 2026-12-06
 
 ### Changed
