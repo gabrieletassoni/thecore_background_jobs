@@ -68,13 +68,11 @@ module ThecoreBackgroundJobs
     end
 
     # { "ImportAllJob" => { class: "ImportAllJob", schedule: "...", queue: "..._default" } } for every
-    # usable cron_for_* Setting; logs and skips blank (off), orphan, non-job and invalid ones. Only
-    # the raw cron counts: the Setting's `enabled` column is ignored, as release/3's
-    # update_cron_schedules ignored it.
+    # usable cron_for_* Setting; logs and skips blank or disabled (off), orphan, non-job and invalid
+    # ones.
     def desired_tasks
       settings.order(:key).each_with_object({}) do |setting, tasks|
-        cron = setting.raw.to_s.squish
-        next if cron.blank?
+        cron = active_cron(setting) or next
 
         class_name = job_class_name(setting.key)
         constant = class_name.safe_constantize
@@ -93,6 +91,12 @@ module ThecoreBackgroundJobs
 
         tasks[class_name] = { class: class_name, schedule: cron, queue: ThecoreBackgroundJobs.queue_name(:default) }
       end
+    end
+
+    # The Setting's cron, nil when blank or the Setting is disabled: its job is off (BGJ-021).
+    def active_cron(setting)
+      cron = setting.raw.to_s.squish
+      cron if cron.present? && setting.enabled != false
     end
 
     def schedule(key, **options)

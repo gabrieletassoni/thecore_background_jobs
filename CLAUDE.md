@@ -65,8 +65,8 @@ https://github.com/gabrieletassoni/thecore/tree/release/3.
   `cron_for_import_all_job` for `ImportAllJob`); no `recurring.yml` task. Each non-blank one is a
   dynamic recurring task keyed by the class name on the `_default` queue; blank or deleted = job off;
   a missing class, or a constant that isn't an `ActiveJob::Base` subclass, only logs a warning and
-  leaves the job off. Only the Setting's `raw` cron counts: its `enabled` column is ignored, exactly
-  as release/3's `update_cron_schedules` ignored it (switch a job off by blanking the cron). Every
+  leaves the job off. A blank cron or `enabled: false` switches the job off (BGJ-021, 3.5.0; until
+  3.4.0 `enabled` was ignored). Every
   dynamic task belongs to a Setting: `sync!` deletes the others. Defaults come from the host's seeds;
   code writes a schedule with `ThecoreBackgroundJobs::Schedules.write`, never by creating Solid Queue
   tasks itself, and reads which jobs have one with `Schedules.settings` / `Schedules.setting_job_names`

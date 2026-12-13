@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### Changed
+- A `cron_for_*` Setting with `enabled: false` switches its job off, like a blank cron (#14, BGJ-021).
 - `warden` is a declared runtime dependency: the jobs monitor's admin check reads it (#12, BGJ-009).
 
 ### Removed

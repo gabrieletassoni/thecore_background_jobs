@@ -72,6 +72,16 @@ class SchedulesTest < ActiveSupport::TestCase
     assert_equal ["ProbeScheduledJob"], tasks.map(&:key)
   end
 
+  test "BGJ-021 enabled false switches the job off, enabled true switches it back on" do
+    setting = schedule!("cron_for_probe_scheduled_job", ACME_IMPORT_CRON)
+
+    setting.update!(enabled: false)
+    assert_empty tasks
+
+    setting.update!(enabled: true)
+    assert_equal ["ProbeScheduledJob"], tasks.map(&:key)
+  end
+
   test "deleting the Setting switches the job off" do
     schedule!("cron_for_probe_scheduled_job", ACME_IMPORT_CRON).destroy!
 
