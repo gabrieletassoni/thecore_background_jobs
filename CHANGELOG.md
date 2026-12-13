@@ -1,6 +1,8 @@
 # Changelog
 
-## [Unreleased]
+## [3.5.0] - 2026-12-13
+
+Phase B of the ATOM test standard (thecore#43): full behaviour inventory confirmed with the maintainer, every entry covered by an id-named test (coverage floor 95.6 / 85.1). **MyDeli hosts: take mydeli_models >= 3.9.0 together** (email_setup removed).
 
 ### Changed
 - A `cron_for_*` Setting with `enabled: false` switches its job off, like a blank cron (#14, BGJ-021).
