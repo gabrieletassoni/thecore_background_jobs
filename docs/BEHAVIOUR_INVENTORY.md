@@ -15,16 +15,16 @@ Mission Control – Jobs mounted at `ThecoreBackgroundJobs.monitor_path` for adm
 
 | id | risk | status | test |
 | --- | --- | --- | --- |
-| BGJ-001 | security | confirmed | existing, not id-named: `test/jobs_monitor_test.rb` (anonymous, non-admin, admin only) |
-| BGJ-002 | security | confirmed | existing, not id-named: `test/jobs_monitor_test.rb` |
-| BGJ-003 | security | confirmed | existing, not id-named: `test/jobs_monitor_test.rb` |
-| BGJ-004 | security | confirmed | existing, not id-named: `test/jobs_monitor_test.rb` (no header case only) |
-| BGJ-005 | other | confirmed | existing, not id-named: `test/jobs_monitor_test.rb` |
-| BGJ-006 | data integrity | confirmed | existing, not id-named: `test/jobs_monitor_test.rb` |
-| BGJ-007 | host contract | confirmed | existing, not id-named: `test/jobs_monitor_test.rb` (unset only) |
-| BGJ-008 | host contract | disputed: [#11](https://github.com/gabrieletassoni/thecore_background_jobs/issues/11) | existing, not id-named: `test/jobs_monitor_test.rb` (GET only) |
+| BGJ-001 | security | confirmed | `test/admin_constraint_test.rb` |
+| BGJ-002 | security | confirmed | `test/jobs_monitor_test.rb` |
+| BGJ-003 | security | confirmed | `test/jobs_monitor_test.rb` |
+| BGJ-004 | security | confirmed | `test/jobs_monitor_basic_auth_test.rb`, `test/jobs_monitor_test.rb` |
+| BGJ-005 | other | confirmed | `test/jobs_monitor_test.rb` |
+| BGJ-006 | data integrity | confirmed | `test/jobs_monitor_test.rb` |
+| BGJ-007 | host contract | confirmed | `test/monitor_path_test.rb` |
+| BGJ-008 | host contract | disputed: [#11](https://github.com/gabrieletassoni/thecore_background_jobs/issues/11) | `test/jobs_monitor_test.rb` |
 | BGJ-009 | host contract | confirmed | `test/gemspec_dependencies_test.rb`, `test/jobs_monitor_test.rb` |
-| BGJ-010 | host contract | confirmed | |
+| BGJ-010 | host contract | confirmed | host contract: the Dummy app's Sprockets and importmap (`test/jobs_monitor_test.rb` renders the pages) |
 
 **BGJ-001 Who may open the monitor.** Given a request, when `AdminConstraint.matches?(request)` is called, then it returns `true` only when `request.env["warden"].authenticate(scope: :user)` returns a user whose `admin?` is truthy: `admin? == true` → `true`, `admin? == "yes"` → `true`, `admin? == false` → `false`, `admin? == nil` → `false`, a user without an `admin?` method → `false`, no signed-in user → `false`, no `warden` key in the env → `false`, an admin signed in only under the `:admin` scope → `false`. It always returns a boolean.
 
@@ -67,10 +67,10 @@ IMAS's own jobs (`app/jobs`, 3 files).
 
 | id | risk | status | test |
 | --- | --- | --- | --- |
-| BGJ-011 | host contract | confirmed | |
-| BGJ-012 | host contract | confirmed | existing, not id-named: `test/worker_configuration_test.rb` |
-| BGJ-013 | host contract | confirmed | existing, not id-named: `test/framework_job_queues_test.rb` |
-| BGJ-014 | host contract | confirmed | |
+| BGJ-011 | host contract | confirmed | `test/queue_names_test.rb` |
+| BGJ-012 | host contract | confirmed | `test/queue_names_test.rb`, `test/worker_configuration_test.rb` |
+| BGJ-013 | host contract | confirmed | `test/framework_job_queues_test.rb` |
+| BGJ-014 | host contract | confirmed | `test/queue_names_test.rb` |
 
 **BGJ-011 A queue's name.** When `queue_name(purpose)` is called, then it answers
 `"<COMPOSE_PROJECT_NAME>_<purpose>"`, the variable read at that call (at each enqueue for a
@@ -103,12 +103,12 @@ to `ActiveJob::Base`), `JobFailure`, `on_job_failure` / `remove_job_failure_hand
 
 | id | risk | status | test |
 | --- | --- | --- | --- |
-| BGJ-015 | host contract | confirmed | existing, not id-named: `test/job_failure_policy_boot_test.rb` |
-| BGJ-016 | data integrity | confirmed | existing, not id-named: `test/job_failure_policy_boot_test.rb`, `test/worker_test.rb` |
-| BGJ-017 | security | confirmed | existing, not id-named: `test/job_failure_hook_test.rb` |
-| BGJ-018 | host contract | confirmed | existing, not id-named: `test/job_failure_hook_test.rb` |
-| BGJ-019 | security | confirmed | existing, not id-named: `test/job_failure_hook_test.rb` |
-| BGJ-020 | data integrity | confirmed | existing, not id-named: `test/killed_jobs_test.rb` |
+| BGJ-015 | host contract | confirmed | `test/job_failure_policy_boot_test.rb`, `test/job_failure_hook_test.rb` |
+| BGJ-016 | data integrity | confirmed | `test/job_failure_policy_boot_test.rb`, `test/worker_test.rb` |
+| BGJ-017 | security | confirmed | `test/job_failure_hook_test.rb`, `test/worker_test.rb` |
+| BGJ-018 | host contract | confirmed | `test/job_failure_hook_test.rb` |
+| BGJ-019 | security | confirmed | `test/job_failure_hook_test.rb`, `test/job_failure_test.rb` |
+| BGJ-020 | data integrity | confirmed | `test/killed_jobs_test.rb` |
 
 **BGJ-015 Retries.** Given `THECORE_JOB_RETRIES` unset, blank or `0`, when a job fails, then it runs once and
 is not retried; given `2`, it is retried twice (`retry_on StandardError, attempts: 3, wait:
@@ -153,10 +153,10 @@ Settings editor.
 | id | risk | status | test |
 | --- | --- | --- | --- |
 | BGJ-021 | host contract | confirmed | `test/schedules_test.rb` |
-| BGJ-022 | host contract | confirmed | existing, not id-named: `test/schedules_test.rb`, `test/schedules_worker_test.rb` |
-| BGJ-023 | data integrity | confirmed | existing, not id-named: `test/schedules_test.rb` |
-| BGJ-024 | external integrations | confirmed | existing, not id-named: `test/schedules_test.rb` |
-| BGJ-025 | host contract | confirmed | existing, not id-named: `test/schedules_test.rb` |
+| BGJ-022 | host contract | confirmed | `test/schedules_test.rb`, `test/schedules_worker_test.rb`, `test/concern_thecore_settings_test.rb` |
+| BGJ-023 | data integrity | confirmed | `test/schedules_test.rb` |
+| BGJ-024 | external integrations | confirmed | `test/schedules_test.rb` |
+| BGJ-025 | host contract | confirmed | `test/schedules_test.rb` |
 
 **BGJ-021 Which Setting schedules which job.** Then the Setting `schedules.cron_for_<job_class.underscore>`
 schedules that job (`ImportAllJob` ↔ `cron_for_import_all_job`); other keys of the `schedules` namespace
@@ -194,11 +194,11 @@ initializer in `engine.rb`, `config/initializers/queue_adapter.rb`, the Solid Qu
 
 | id | risk | status | test |
 | --- | --- | --- | --- |
-| BGJ-026 | host contract | confirmed | existing, not id-named: `test/worker_configuration_test.rb` |
-| BGJ-027 | host contract | confirmed | existing, not id-named: `test/worker_configuration_test.rb` |
-| BGJ-028 | host contract | confirmed | existing, not id-named: `test/job_failure_policy_boot_test.rb` |
-| BGJ-029 | host contract | confirmed | existing, not id-named: `test/generators/install_generator_test.rb` |
-| BGJ-030 | data integrity | confirmed | existing, not id-named: `test/worker_test.rb` |
+| BGJ-026 | host contract | confirmed | `test/worker_configuration_test.rb` |
+| BGJ-027 | host contract | confirmed | `test/worker_configuration_test.rb` |
+| BGJ-028 | host contract | confirmed | `test/job_failure_policy_boot_test.rb` |
+| BGJ-029 | host contract | confirmed | `test/generators/install_generator_test.rb` |
+| BGJ-030 | data integrity | confirmed | `test/worker_test.rb` |
 
 **BGJ-026 Which worker configuration.** Given no `SOLID_QUEUE_CONFIG` / `SOLID_QUEUE_RECURRING_SCHEDULE`
 and no host `config/queue.yml` / `config/recurring.yml`, then those variables point at the gem's files;
@@ -228,11 +228,11 @@ installation has run it (#11: every Labs backend done 2026-12-05; customer insta
 
 | id | risk | status | test |
 | --- | --- | --- | --- |
-| BGJ-031 | data integrity | confirmed | existing, not id-named: `test/redis_import_test.rb` |
-| BGJ-032 | data integrity | confirmed | existing, not id-named: `test/redis_import_test.rb` |
-| BGJ-033 | data integrity | confirmed | existing, not id-named: `test/redis_import_test.rb` |
-| BGJ-034 | external integrations | confirmed | existing, not id-named: `test/redis_import_test.rb` |
-| BGJ-035 | host contract | confirmed | existing, not id-named: `test/redis_import_test.rb` |
+| BGJ-031 | data integrity | confirmed | `test/redis_import_test.rb` |
+| BGJ-032 | data integrity | confirmed | `test/redis_import_test.rb` |
+| BGJ-033 | data integrity | confirmed | `test/redis_import_test.rb` |
+| BGJ-034 | external integrations | confirmed | `test/redis_import_test.rb` |
+| BGJ-035 | host contract | confirmed | `test/redis_import_test.rb` |
 
 **BGJ-031 Pending and scheduled jobs move.** Given `REDIS_URL` and Sidekiq jobs in this installation's
 queues (`queue:<queue_names>`) and in `schedule`, when the import runs, then each becomes a Solid Queue

@@ -22,7 +22,7 @@ class SchedulesWorkerTest < ActiveSupport::TestCase
     SolidQueue::RecurringTask.delete_all
   end
 
-  test "a schedule set while the worker runs starts its job, and blanking it stops the job, without a restart" do
+  test "BGJ-022 a schedule set while the worker runs starts its job, and blanking it stops the job, without a restart" do
     log = tmp_path("scheduled.log")
     phase = :waiting_for_scheduler
     blanked_at = nil
@@ -68,7 +68,7 @@ class SchedulesWorkerTest < ActiveSupport::TestCase
     assert_operator stopped_after, :<, 20, "the job stops once the scheduler has reloaded the blanked schedule"
   end
 
-  test "at boot each non-blank cron_for_* Setting becomes a dynamic task, a blank or orphan one doesn't" do
+  test "BGJ-022 at boot each non-blank cron_for_* Setting becomes a dynamic task, a blank or orphan one doesn't" do
     ThecoreSettings::Setting.insert_all!([
       { ns: "schedules", key: "cron_for_probe_scheduled_job", raw: "2 6,16,26,36,46,56 * * * *", kind: "string" },
       { ns: "schedules", key: "cron_for_probe_job", raw: "", kind: "string" },

@@ -19,7 +19,7 @@ class InstallGeneratorTest < Rails::Generators::TestCase
     SolidQueue::Cli.start(ARGV)
   RUBY
 
-  test "writes an executable bin/jobs that starts Solid Queue on the host's environment" do
+  test "BGJ-029 writes an executable bin/jobs that starts Solid Queue on the host's environment" do
     run_generator
 
     assert_file "bin/jobs", BIN_JOBS
@@ -38,7 +38,7 @@ class InstallGeneratorTest < Rails::Generators::TestCase
     File.write(path, TEST_ENV)
   end
 
-  test "turns the first-boot Redis import off in the host's test environment, once" do
+  test "BGJ-029 turns the first-boot Redis import off in the host's test environment, once" do
     write_test_env
 
     run_generator
@@ -50,14 +50,14 @@ class InstallGeneratorTest < Rails::Generators::TestCase
     end
   end
 
-  test "without a test environment file it only writes bin/jobs" do
+  test "BGJ-029 without a test environment file it only writes bin/jobs" do
     run_generator
 
     assert_file "bin/jobs"
     assert_no_file "config/environments/test.rb"
   end
 
-  test "the dummy app's bin/jobs is what the generator writes" do
+  test "BGJ-029 the dummy app's bin/jobs is what the generator writes" do
     assert_equal BIN_JOBS, File.read(File.expand_path("../dummy/bin/jobs", __dir__))
   end
 end

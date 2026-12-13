@@ -7,7 +7,7 @@ class WorkerTest < ActiveSupport::TestCase
 
   def failed_count = SolidQueue::FailedExecution.count
 
-  test "a job enqueued by the backend runs in a bin/jobs worker, and the finished job is deleted" do
+  test "BGJ-030 a job enqueued by the backend runs in a bin/jobs worker, and the finished job is deleted" do
     path = tmp_path("ok.log")
     with_solid_queue_adapter { ProbeJob.perform_later(path) }
     assert_equal 1, SolidQueue::Job.count
@@ -17,7 +17,7 @@ class WorkerTest < ActiveSupport::TestCase
     assert_equal ["ran "], lines_of(path)
   end
 
-  test "failing jobs and a failing mail are each run once, reported once without arguments, and only the latest failure is kept" do
+  test "BGJ-017 BGJ-016 failing jobs and a failing mail are each run once, reported once without arguments, and only the latest failure is kept" do
     path = tmp_path("runs.log")
     log = tmp_path("failures.log")
     record = ProbeRecord.create!(name: "subject")
@@ -43,7 +43,7 @@ class WorkerTest < ActiveSupport::TestCase
     assert_equal 0, SolidQueue::ReadyExecution.count + SolidQueue::ScheduledExecution.count, "nothing is retried"
   end
 
-  test "THECORE_FAILED_JOBS_KEPT=2 keeps the latest two failed executions" do
+  test "BGJ-016 THECORE_FAILED_JOBS_KEPT=2 keeps the latest two failed executions" do
     path = tmp_path("runs.log")
     log = tmp_path("failures.log")
     with_solid_queue_adapter { 3.times { ProbeJob.perform_later(path, fail: true) } }

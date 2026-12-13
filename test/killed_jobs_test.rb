@@ -12,7 +12,7 @@ class KilledJobsTest < ActiveSupport::TestCase
 
   teardown { ThecoreBackgroundJobs.remove_job_failure_handler(@handler) }
 
-  test "jobs failed with their dead process are reported and pruned to THECORE_FAILED_JOBS_KEPT" do
+  test "BGJ-020 jobs failed with their dead process are reported and pruned to THECORE_FAILED_JOBS_KEPT" do
     record = ProbeRecord.create!(name: "subject")
     with_solid_queue_adapter do
       ProbeJob.perform_later(tmp_path("a"), record)
