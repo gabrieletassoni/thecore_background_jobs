@@ -4,7 +4,9 @@ require 'test_helper'
 
 # BGJ-011, BGJ-012, BGJ-014: the queue names of an installation.
 class QueueNamesTest < ActiveSupport::TestCase
-  teardown { ENV.delete('COMPOSE_PROJECT_NAME') }
+  # A Workspace's shell sets it, and the other tests compare with it: put back what was there (nil unsets).
+  setup { @compose_project_name = ENV.fetch('COMPOSE_PROJECT_NAME', nil) }
+  teardown { ENV['COMPOSE_PROJECT_NAME'] = @compose_project_name }
 
   test 'BGJ-011 a queue is <COMPOSE_PROJECT_NAME>_<purpose>, read at each call, notset when blank' do
     { 'acme' => 'acme_default', 'ACME' => 'ACME_default', 'my-app' => 'my-app_default',
